@@ -112,12 +112,21 @@ def test_differentiation_position_leaves_out_the_single_root():
     the path lower down."""
     m = _model()
     m.adata.uns["differentiation_paths"] = {
-        "paths": [{"path_id": 0, "nodes": ["L2_0", "L1_0", "L0_0"], "type": "differentiation"}]}
+        "paths": [
+            {"path_id": 0, "nodes": ["L2_0", "L1_0", "L0_0"], "type": "differentiation"}
+        ]
+    }
     scd.tl.score_paths(m, paths_key="differentiation_paths")
     pos = m.adata.obsm["differentiation_paths_positions"][:, 0]
     l0 = m.adata.obsm["X_L0"] / m.adata.obsm["X_L0"].sum(1, keepdims=True)
     l1 = m.adata.obsm["X_L1"] / m.adata.obsm["X_L1"].sum(1, keepdims=True)
-    np.testing.assert_allclose(pos, (l0[:, 0] + l1[:, 0]) / 2)  # L2 (one factor) left out
-    assert pos[0] == pytest.approx(0.95)    # on the path at both layers (L1_0 0.9, L0_0 1.0)
-    assert pos[4] == pytest.approx(0.05)    # other branch
-    assert pos[0] > pos[2] > pos[1]         # halfway at layer 0, then the target, which leaves the path there
+    np.testing.assert_allclose(
+        pos, (l0[:, 0] + l1[:, 0]) / 2
+    )  # L2 (one factor) left out
+    assert pos[0] == pytest.approx(
+        0.95
+    )  # on the path at both layers (L1_0 0.9, L0_0 1.0)
+    assert pos[4] == pytest.approx(0.05)  # other branch
+    assert (
+        pos[0] > pos[2] > pos[1]
+    )  # halfway at layer 0, then the target, which leaves the path there

@@ -66,7 +66,8 @@ def test_learn_overrides(monkeypatch):
     model.learn(second_filter=dict(n_eff_parents_max=2.0), n_epoch=10)
     assert calls[0][1] == {"n_epoch": 10, "hierarchical_init": None}
     assert (
-        calls[3][2]["n_eff_parents_max"] == 2.0 and calls[3][2]["brd_exceptional"] == "tree_median"
+        calls[3][2]["n_eff_parents_max"] == 2.0
+        and calls[3][2]["brd_exceptional"] == "tree_median"
     )
     assert calls[1][2]["n_eff_parents_max"] == 10.1
 
@@ -155,7 +156,9 @@ def _recording_filter(monkeypatch, model):
     return calls
 
 
-def test_first_fit_prunes_upper_layers_but_a_refit_leaves_them_to_the_filter(monkeypatch):
+def test_first_fit_prunes_upper_layers_but_a_refit_leaves_them_to_the_filter(
+    monkeypatch,
+):
     """The first fit ends by pruning the upper layers (the rule of the first filter); a refit does not, so the second
     filter judges the layer-0 factors against every upper factor of the refit and then prunes the upper layers by its
     own rule."""
@@ -166,7 +169,10 @@ def test_first_fit_prunes_upper_layers_but_a_refit_leaves_them_to_the_filter(mon
     del calls[:]
     model.fit(n_epoch=2)
     assert calls == []
-    assert all(np.array_equal(f, np.arange(n)) for f, n in zip(model.factor_lists, model.layer_sizes))
+    assert all(
+        np.array_equal(f, np.arange(n))
+        for f, n in zip(model.factor_lists, model.layer_sizes)
+    )
     model.fit(n_epoch=2, filter=True)
     assert calls == [{"upper_only": True}]
 
@@ -185,6 +191,8 @@ def test_multilevel_paga_refuses_a_layer_with_empty_factors():
     model = _model()
     model.fit(n_epoch=2)
     layer = model.layer_names[1]
-    model.adata.obs[layer] = model.adata.obs[layer].cat.add_categories(["unused_factor"])
+    model.adata.obs[layer] = model.adata.obs[layer].cat.add_categories(
+        ["unused_factor"]
+    )
     with pytest.raises(ValueError, match="hold no cells"):
         scd.tl.multilevel_paga(model, layers=[1, 0])

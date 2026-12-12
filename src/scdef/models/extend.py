@@ -800,7 +800,11 @@ def decompose_batch_effects(
     )
     ref_theta = reference_model.nb_theta_values()
     if batch_dispersion:
-        if model_kwargs.get("batch_key") is None or ref_theta is None or len(ref_theta) < 2:
+        if (
+            model_kwargs.get("batch_key") is None
+            or ref_theta is None
+            or len(ref_theta) < 2
+        ):
             raise ValueError(
                 "batch_dispersion=True needs a negative binomial reference with one inverse dispersion per batch "
                 "and a decomposed model that keeps the batch key (batch_cell_scale=True)."
@@ -811,7 +815,9 @@ def decompose_batch_effects(
         counts_layer=counts_layer,
         **model_kwargs,
     )
-    if batch_dispersion and [str(b) for b in model.batches] != [str(b) for b in reference_model.batches]:
+    if batch_dispersion and [str(b) for b in model.batches] != [
+        str(b) for b in reference_model.batches
+    ]:
         raise ValueError(
             f"the batches of the decomposed model {list(model.batches)} are not those of the reference "
             f"{list(reference_model.batches)}, so the per-batch dispersions cannot be carried over."
@@ -860,13 +866,19 @@ def decompose_batch_effects(
                 th = (
                     ref_theta
                     if ref_theta.shape == tuple(gp0[2].shape)
-                    else np.exp(np.log(ref_theta).mean(0, keepdims=True)) * np.ones(gp0[2].shape)
+                    else np.exp(np.log(ref_theta).mean(0, keepdims=True))
+                    * np.ones(gp0[2].shape)
                 )
                 gp0 = gp0.at[2].set(jnp.log(jnp.asarray(th, dtype=gp0.dtype)))
             else:
-                th = ref_theta if len(ref_theta) == rows else np.full(rows, float(np.mean(ref_theta)))
+                th = (
+                    ref_theta
+                    if len(ref_theta) == rows
+                    else np.full(rows, float(np.mean(ref_theta)))
+                )
                 gp0 = gp0.at[2].set(
-                    jnp.log(jnp.asarray(th, dtype=gp0.dtype))[:, None] * jnp.ones_like(gp0[2])
+                    jnp.log(jnp.asarray(th, dtype=gp0.dtype))[:, None]
+                    * jnp.ones_like(gp0[2])
                 )
             model.global_params = [gp0] + list(model.global_params[1:])
         model.learn_nb_theta = False

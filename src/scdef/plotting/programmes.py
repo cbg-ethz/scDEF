@@ -30,7 +30,11 @@ def _shares(model, layer: int) -> pd.DataFrame:
     if key not in model.adata.obsm:
         model.annotate_adata()
     X = np.asarray(model.adata.obsm[key], dtype=float)
-    return pd.DataFrame(X, index=model.adata.obs_names, columns=[str(f) for f in model.factor_names[layer]])
+    return pd.DataFrame(
+        X,
+        index=model.adata.obs_names,
+        columns=[str(f) for f in model.factor_names[layer]],
+    )
 
 
 def _parent_weights(model, layer: int) -> pd.DataFrame:
@@ -41,14 +45,24 @@ def _parent_weights(model, layer: int) -> pd.DataFrame:
     W = np.asarray(model.pmeans[f"{model.layer_names[layer]}W"])[np.ix_(up, lo)]
     W = W / np.maximum(W.sum(0, keepdims=True), 1e-12)
     return pd.DataFrame(
-        W, index=[str(f) for f in model.factor_names[layer]], columns=[str(f) for f in model.factor_names[layer - 1]]
+        W,
+        index=[str(f) for f in model.factor_names[layer]],
+        columns=[str(f) for f in model.factor_names[layer - 1]],
     )
 
 
-def _drawn_cells(model, lab: pd.Series, groups: Sequence[str], max_cells_per_group: Optional[int], seed: int,
-                 balance_by: Optional[str], layer: int = 0):
+def _drawn_cells(
+    model,
+    lab: pd.Series,
+    groups: Sequence[str],
+    max_cells_per_group: Optional[int],
+    seed: int,
+    balance_by: Optional[str],
+    layer: int = 0,
+):
     """The cells shown for each population, their normalised weights at ``layer`` and labels, and the mean weights
-    of each population (each value of ``balance_by`` counting equally when it is given)."""
+    of each population (each value of ``balance_by`` counting equally when it is given).
+    """
     obs = model.adata.obs
     rng = np.random.default_rng(seed)
     picked = []
@@ -61,7 +75,11 @@ def _drawn_cells(model, lab: pd.Series, groups: Sequence[str], max_cells_per_gro
             picked.extend(idx.tolist())
             continue
         values = sorted(set(bal[idx]))
-        per = None if max_cells_per_group is None else max(1, max_cells_per_group // len(values))
+        per = (
+            None
+            if max_cells_per_group is None
+            else max(1, max_cells_per_group // len(values))
+        )
         for v in values:
             iv = idx[bal[idx] == v]
             if per is not None and len(iv) > per:
@@ -87,7 +105,12 @@ def _tree_order(model, layer: int = 0) -> List[str]:
 
     def walk(f):
         order.append(str(f))
-        for ch in sorted(h.get(f, []), key=lambda x: int(str(x).rsplit("_", 1)[-1]) if str(x).rsplit("_", 1)[-1].isdigit() else 0):
+        for ch in sorted(
+            h.get(f, []),
+            key=lambda x: int(str(x).rsplit("_", 1)[-1])
+            if str(x).rsplit("_", 1)[-1].isdigit()
+            else 0,
+        ):
             walk(ch)
 
     for top in model.factor_names[model.n_layers - 1]:
@@ -120,7 +143,12 @@ def _segment_hits_box(p, q, box):
     x0, y0, x1, y1 = box
     t0, t1 = 0.0, 1.0
     dx, dy = q[0] - p[0], q[1] - p[1]
-    for pp, qq in ((-dx, p[0] - x0), (dx, x1 - p[0]), (-dy, p[1] - y0), (dy, y1 - p[1])):
+    for pp, qq in (
+        (-dx, p[0] - x0),
+        (dx, x1 - p[0]),
+        (-dy, p[1] - y0),
+        (dy, y1 - p[1]),
+    ):
         if pp == 0:
             if qq < 0:
                 return False
@@ -141,32 +169,65 @@ def _place_clear(fig, gx, pending, nodes, segments, draw, where):
     and then the places closest to it."""
     renderer = fig.canvas.get_renderer()
     to_px = fig.dpi / 72.0
-    seg_px = [(gx.transData.transform(a), gx.transData.transform(b), lw * to_px / 2) for a, b, lw in segments]
-    node_px = [(gx.transData.transform(xy), np.sqrt(size) / 2 * to_px) for xy, size in nodes.items()]
+    seg_px = [
+        (gx.transData.transform(a), gx.transData.transform(b), lw * to_px / 2)
+        for a, b, lw in segments
+    ]
+    node_px = [
+        (gx.transData.transform(xy), np.sqrt(size) / 2 * to_px)
+        for xy, size in nodes.items()
+    ]
     frame = gx.get_window_extent(renderer)
     placed = []
     for k, f, words, above in pending:
-        r = np.sqrt(nodes[where(k, f)]) / 2 + 0.8              # node radius in points, and a gap
-        below = [((0.5, 1.0), (0, -r)), ((0.0, 1.0), (0.4 * r, -r)), ((1.0, 1.0), (-0.4 * r, -r))]
-        upper = [((0.5, 0.0), (0, r)), ((0.0, 0.0), (0.4 * r, r)), ((1.0, 0.0), (-0.4 * r, r))]
+        r = np.sqrt(nodes[where(k, f)]) / 2 + 0.8  # node radius in points, and a gap
+        below = [
+            ((0.5, 1.0), (0, -r)),
+            ((0.0, 1.0), (0.4 * r, -r)),
+            ((1.0, 1.0), (-0.4 * r, -r)),
+        ]
+        upper = [
+            ((0.5, 0.0), (0, r)),
+            ((0.0, 0.0), (0.4 * r, r)),
+            ((1.0, 0.0), (-0.4 * r, r)),
+        ]
         side = [((0.0, 0.5), (r + 0.5, 0)), ((1.0, 0.5), (-r - 0.5, 0))]
-        far = [((a[0], a[1]), (o[0] * 1.8, o[1] * 1.8)) for a, o in below + upper]   # further from the node
+        far = [
+            ((a[0], a[1]), (o[0] * 1.8, o[1] * 1.8)) for a, o in below + upper
+        ]  # further from the node
         cands = (upper + below if above else below + upper) + side + far
         best = None
         for rank, (anchor, offset) in enumerate(cands):
             art = draw(k, f, words, anchor, offset)
             bb = art.get_window_extent(renderer)
-            box = (bb.x0 - 0.5 * to_px, bb.y0 - 0.5 * to_px, bb.x1 + 0.5 * to_px, bb.y1 + 0.5 * to_px)
+            box = (
+                bb.x0 - 0.5 * to_px,
+                bb.y0 - 0.5 * to_px,
+                bb.x1 + 0.5 * to_px,
+                bb.y1 + 0.5 * to_px,
+            )
             hits = 0
             for p, q, pad in seg_px:
-                if _segment_hits_box(p, q, (box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad)):
+                if _segment_hits_box(
+                    p, q, (box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad)
+                ):
                     hits += 1
-            nodes_hit = sum(1 for c, rad in node_px
-                            if box[0] - rad < c[0] < box[2] + rad and box[1] - rad < c[1] < box[3] + rad)
-            labels_hit = sum(1 for o in placed if box[0] < o[2] and o[0] < box[2] and box[1] < o[3] and o[1] < box[3])
+            nodes_hit = sum(
+                1
+                for c, rad in node_px
+                if box[0] - rad < c[0] < box[2] + rad
+                and box[1] - rad < c[1] < box[3] + rad
+            )
+            labels_hit = sum(
+                1
+                for o in placed
+                if box[0] < o[2] and o[0] < box[2] and box[1] < o[3] and o[1] < box[3]
+            )
             # to the left of the graph is margin; to its right are the row labels
             outside = float(box[0] < frame.x0 - 0.25 * fig.dpi or box[2] > frame.x1 + 2)
-            score = 10 * hits + 10 * nodes_hit + 30 * labels_hit + 20 * outside + 0.5 * rank
+            score = (
+                10 * hits + 10 * nodes_hit + 30 * labels_hit + 20 * outside + 0.5 * rank
+            )
             art.remove()
             if best is None or score < best[0]:
                 best = (score, anchor, offset)
@@ -176,7 +237,12 @@ def _place_clear(fig, gx, pending, nodes, segments, draw, where):
 
 
 def _pie_codes(n_arc):
-    return [Path.MOVETO] + [Path.LINETO] * n_arc + [Path.CLOSEPOLY] + [Path.MOVETO] * len(_PIE_ANCHORS)
+    return (
+        [Path.MOVETO]
+        + [Path.LINETO] * n_arc
+        + [Path.CLOSEPOLY]
+        + [Path.MOVETO] * len(_PIE_ANCHORS)
+    )
 
 
 def _pie(ax, x, y, fracs, colors, size, zorder=3):
@@ -188,33 +254,90 @@ def _pie(ax, x, y, fracs, colors, size, zorder=3):
         if f < 1e-3:
             continue
         t = np.linspace(2 * np.pi * start, 2 * np.pi * (start + f), max(3, int(60 * f)))
-        verts = np.vstack([[0, 0], np.column_stack([np.cos(t), np.sin(t)]), [0, 0], _PIE_ANCHORS])
-        ax.scatter([x], [y], marker=Path(verts, _pie_codes(len(t))), s=size, color=c, linewidths=0, zorder=zorder)
+        verts = np.vstack(
+            [[0, 0], np.column_stack([np.cos(t), np.sin(t)]), [0, 0], _PIE_ANCHORS]
+        )
+        ax.scatter(
+            [x],
+            [y],
+            marker=Path(verts, _pie_codes(len(t))),
+            s=size,
+            color=c,
+            linewidths=0,
+            zorder=zorder,
+        )
         start += f
-    ax.scatter([x], [y], s=size, facecolors="none", edgecolors=_INK_2, linewidths=0.4, zorder=zorder + 1)
+    ax.scatter(
+        [x],
+        [y],
+        s=size,
+        facecolors="none",
+        edgecolors=_INK_2,
+        linewidths=0.4,
+        zorder=zorder + 1,
+    )
 
 
-def _words(ax, xy, names, gene_lists, gene_colors, fontsize, color, transform, box_alignment, offset, halo=False):
+def _words(
+    ax,
+    xy,
+    names,
+    gene_lists,
+    gene_colors,
+    fontsize,
+    color,
+    transform,
+    box_alignment,
+    offset,
+    halo=False,
+):
     """A label of factor names and genes as a row of words, the factor names upright and the genes in italics, each
     gene in its colour in ``gene_colors`` (others in ``color``), aligned at ``xy`` like a text with ``box_alignment``
     (fractions of its width and height) and moved by ``offset`` points: one space between genes, two after the factor
-    names, as in the plain labels. With ``halo``, the words have a white outline, to stay legible over edges."""
+    names, as in the plain labels. With ``halo``, the words have a white outline, to stay legible over edges.
+    """
     from matplotlib.offsetbox import AnnotationBbox, HPacker, TextArea
 
-    effects = [patheffects.withStroke(linewidth=1.6, foreground="white")] if halo else None
+    effects = (
+        [patheffects.withStroke(linewidth=1.6, foreground="white")] if halo else None
+    )
 
     def area(w, c, style="italic"):
-        return TextArea(w, textprops=dict(fontsize=fontsize, style=style, color=c, path_effects=effects))
+        return TextArea(
+            w,
+            textprops=dict(
+                fontsize=fontsize, style=style, color=c, path_effects=effects
+            ),
+        )
 
-    space = 0.28 * fontsize                     # the width of a space in points, about
+    space = 0.28 * fontsize  # the width of a space in points, about
     parts = [area(str(n), color, style="normal") for n in names]
     for genes in gene_lists:
         if len(genes):
-            parts.append(HPacker(children=[area(str(g), gene_colors.get(str(g), color)) for g in genes],
-                                 align="baseline", pad=0, sep=space))
+            parts.append(
+                HPacker(
+                    children=[
+                        area(str(g), gene_colors.get(str(g), color)) for g in genes
+                    ],
+                    align="baseline",
+                    pad=0,
+                    sep=space,
+                )
+            )
     box = HPacker(children=parts, align="baseline", pad=0, sep=2 * space)
-    return ax.add_artist(AnnotationBbox(box, xy, xycoords=transform, xybox=offset, boxcoords="offset points",
-                                        box_alignment=box_alignment, frameon=False, pad=0, annotation_clip=False))
+    return ax.add_artist(
+        AnnotationBbox(
+            box,
+            xy,
+            xycoords=transform,
+            xybox=offset,
+            boxcoords="offset points",
+            box_alignment=box_alignment,
+            frameon=False,
+            pad=0,
+            annotation_clip=False,
+        )
+    )
 
 
 def programmes(
@@ -374,7 +497,9 @@ def programmes(
     extra = [] if annotate is None else [str(c) for c in annotate]
     by = [] if sort_cells_by is None else [str(c) for c in sort_cells_by]
     if cell_order not in ("factor", "cluster"):
-        raise ValueError(f"cell_order must be 'factor' or 'cluster', not {cell_order!r}.")
+        raise ValueError(
+            f"cell_order must be 'factor' or 'cluster', not {cell_order!r}."
+        )
     if cell_order == "cluster" and by:
         raise ValueError("sort_cells_by applies only with cell_order='factor'.")
     missing = [c for c in extra + by if c not in obs.columns]
@@ -382,7 +507,11 @@ def programmes(
         raise ValueError(f"Not columns of model.adata.obs: {missing}.")
 
     def _values(c):
-        return [str(v) for v in obs[c].cat.categories] if hasattr(obs[c], "cat") else sorted(obs[c].astype(str).unique())
+        return (
+            [str(v) for v in obs[c].cat.categories]
+            if hasattr(obs[c], "cat")
+            else sorted(obs[c].astype(str).unique())
+        )
 
     if len(cols) == 1:
         lab = obs[cols[0]].astype(str)
@@ -391,9 +520,16 @@ def programmes(
         groups = [str(g) for g in groups]
     else:
         given = [None] * len(cols) if groups is None else list(groups)
-        if len(given) != len(cols) or any(g is not None and isinstance(g, str) for g in given):
-            raise ValueError("With several groupby columns, groups is one list of values per column (or None).")
-        vals = [_values(c) if g is None else [str(v) for v in g] for c, g in zip(cols, given)]
+        if len(given) != len(cols) or any(
+            g is not None and isinstance(g, str) for g in given
+        ):
+            raise ValueError(
+                "With several groupby columns, groups is one list of values per column (or None)."
+            )
+        vals = [
+            _values(c) if g is None else [str(v) for v in g]
+            for c, g in zip(cols, given)
+        ]
         lab = obs[cols[0]].astype(str)
         for c in cols[1:]:
             lab = lab + _SEP + obs[c].astype(str)
@@ -407,8 +543,12 @@ def programmes(
     if top_layer is None:
         top_layer = int(min(layer + 3, max(layer + 1, model.n_layers - 2)))
     top_layer = int(min(max(top_layer, layer + 1), model.n_layers - 1))
-    S0, glab, mean0 = _drawn_cells(model, lab, groups, max_cells_per_group, seed, balance_by, layer)
-    cells = pd.DataFrame({"label": glab, "g": glab.map({g: i for i, g in enumerate(groups)})})
+    S0, glab, mean0 = _drawn_cells(
+        model, lab, groups, max_cells_per_group, seed, balance_by, layer
+    )
+    cells = pd.DataFrame(
+        {"label": glab, "g": glab.map({g: i for i, g in enumerate(groups)})}
+    )
     argmax = S0.idxmax(axis=1).value_counts()
     nmin = max(10, int(min_frac * len(cells)))
     if factors is not None:
@@ -417,17 +557,24 @@ def programmes(
         if unknown:
             raise ValueError(f"Not factors of layer {layer} of the model: {unknown}.")
     else:
-        cand = set(mean0.columns[(mean0 >= min_share).any(axis=0)]) | set(argmax.index[argmax >= nmin])
+        cand = set(mean0.columns[(mean0 >= min_share).any(axis=0)]) | set(
+            argmax.index[argmax >= nmin]
+        )
     rows = [f for f in _tree_order(model, layer) if f in cand]
     if not rows:
-        raise ValueError(f"No factor of layer {layer} passes min_share or min_frac for these populations.")
+        raise ValueError(
+            f"No factor of layer {layer} passes min_share or min_frac for these populations."
+        )
     if sort_groups:
         M = mean0[rows]
         position = np.arange(len(rows), dtype=float)
 
         def _place_vec(row):
             v = row.to_numpy(dtype=float)
-            return (int(np.argmax(v)), float((v * position).sum() / max(v.sum(), 1e-12)))
+            return (
+                int(np.argmax(v)),
+                float((v * position).sum() / max(v.sum(), 1e-12)),
+            )
 
         def _place(g):
             return _place_vec(M.loc[g])
@@ -437,8 +584,15 @@ def programmes(
         else:  # the values of the first column by the place of their mean use; the others keep their order
             outer = [g.split(_SEP)[0] for g in groups]
             Mo = M.groupby(outer).mean()
-            rank = {o: i for i, o in enumerate(sorted(dict.fromkeys(outer), key=lambda o: _place_vec(Mo.loc[o])))}
-            groups = sorted(groups, key=lambda g: (rank[g.split(_SEP)[0]], groups.index(g)))
+            rank = {
+                o: i
+                for i, o in enumerate(
+                    sorted(dict.fromkeys(outer), key=lambda o: _place_vec(Mo.loc[o]))
+                )
+            }
+            groups = sorted(
+                groups, key=lambda g: (rank[g.split(_SEP)[0]], groups.index(g))
+            )
         mean0 = mean0.reindex(groups)
         cells["g"] = cells["label"].map({g: i for i, g in enumerate(groups)})
     # within a population, cells by their largest shown factor (row order), then by its weight
@@ -447,8 +601,14 @@ def programmes(
     cells["score"] = R.max(axis=1)
     for i, c in enumerate(by):
         cv = obs[c].loc[cells.index]
-        cats = [str(v) for v in cv.cat.categories] if hasattr(cv, "cat") else sorted(cv.astype(str).unique())
-        cells[f"_by{i}"] = cv.astype(str).map({v: j for j, v in enumerate(cats)}).to_numpy()
+        cats = (
+            [str(v) for v in cv.cat.categories]
+            if hasattr(cv, "cat")
+            else sorted(cv.astype(str).unique())
+        )
+        cells[f"_by{i}"] = (
+            cv.astype(str).map({v: j for j, v in enumerate(cats)}).to_numpy()
+        )
     keys = ["g", "top"] + [f"_by{i}" for i in range(len(by))] + ["score"]
     cells = cells.sort_values(keys, ascending=[True, True] + [True] * len(by) + [False])
     if cell_order == "cluster":
@@ -458,7 +618,13 @@ def programmes(
         for gi in range(len(groups)):
             idx = cells.index[cells["g"].to_numpy() == gi]
             if len(idx) > 2:
-                idx = idx[leaves_list(linkage(S0.loc[idx].to_numpy(), method="ward", optimal_ordering=True))]
+                idx = idx[
+                    leaves_list(
+                        linkage(
+                            S0.loc[idx].to_numpy(), method="ward", optimal_ordering=True
+                        )
+                    )
+                ]
             parts.append(cells.loc[idx])
         cells = pd.concat(parts)
     S0 = S0.loc[cells.index]
@@ -479,59 +645,110 @@ def programmes(
     else:
         pcol = cols[0] if pie_by is None else str(pie_by)
         if pcol not in obs.columns:
-            raise ValueError(f"pie_by must be a column of model.adata.obs, not {pcol!r}.")
+            raise ValueError(
+                f"pie_by must be a column of model.adata.obs, not {pcol!r}."
+            )
         pie_lab = obs[pcol].astype(str).loc[cells.index]
         pie_cats = [v for v in _values(pcol) if (pie_lab == v).any()]
-    pie_colors = (_group_colors(model, cols[0], groups) if pie_by is None and len(cols) == 1
-                  else _group_colors(model, pcol, pie_cats))
+    pie_colors = (
+        _group_colors(model, cols[0], groups)
+        if pie_by is None and len(cols) == 1
+        else _group_colors(model, pcol, pie_cats)
+    )
     use = {}
     for k in range(layer, top_layer + 1):
-        mk = _shares(model, k).loc[cells.index].groupby(pie_lab).mean().reindex(pie_cats)
+        mk = (
+            _shares(model, k).loc[cells.index].groupby(pie_lab).mean().reindex(pie_cats)
+        )
         for f in shown[k]:
             v = mk[f].to_numpy()
             use[f] = v / max(v.sum(), 1e-12)
-    sig = {str(k): [str(g) for g in v[:n_genes]] for k, v in model.get_signatures_dict(top_genes=n_genes).items()}
+    sig = {
+        str(k): [str(g) for g in v[:n_genes]]
+        for k, v in model.get_signatures_dict(top_genes=n_genes).items()
+    }
     colors = _group_colors(model, cols[0], groups) if len(cols) == 1 else None
     X = S0[rows].to_numpy().T
     vmax = float(np.quantile(X, 0.99)) if vmax is None else float(vmax)
 
     if node_labels not in ("both", "genes", "names", "none"):
-        raise ValueError(f"node_labels must be 'both', 'genes', 'names' or 'none', not {node_labels!r}.")
+        raise ValueError(
+            f"node_labels must be 'both', 'genes', 'names' or 'none', not {node_labels!r}."
+        )
     if node_label_placement not in ("alternate", "clear"):
-        raise ValueError(f"node_label_placement must be 'alternate' or 'clear', not {node_label_placement!r}.")
+        raise ValueError(
+            f"node_label_placement must be 'alternate' or 'clear', not {node_label_placement!r}."
+        )
     nrow = len(rows)
     ncol = 4 if show_means else 3
     wr = list(width_ratios)
     if len(wr) == 4 and not show_means:
         wr = wr[:3]
     if len(wr) != ncol:
-        raise ValueError(f"width_ratios needs {ncol} values (graph, gap, cell weights{', mean weights' if show_means else ''}).")
+        raise ValueError(
+            f"width_ratios needs {ncol} values (graph, gap, cell weights{', mean weights' if show_means else ''})."
+        )
     hr = [0.04 * (len(cols) + len(extra)), 1]
     embedded = fig is not None and subplot_spec is not None
     if embedded:
         from matplotlib.gridspec import GridSpecFromSubplotSpec
 
-        gs = GridSpecFromSubplotSpec(2, ncol, subplot_spec=subplot_spec, height_ratios=hr, width_ratios=wr,
-                                     hspace=0.03, wspace=0.03)
+        gs = GridSpecFromSubplotSpec(
+            2,
+            ncol,
+            subplot_spec=subplot_spec,
+            height_ratios=hr,
+            width_ratios=wr,
+            hspace=0.03,
+            wspace=0.03,
+        )
     else:
         if figsize is None:
             figsize = (10.5 if show_means else 9.0, max(3.0, 0.24 * nrow + 1.8))
         fig = plt.figure(figsize=figsize)
-        gs = GridSpec(2, ncol, figure=fig, height_ratios=hr, width_ratios=wr, hspace=0.03, wspace=0.03)
+        gs = GridSpec(
+            2,
+            ncol,
+            figure=fig,
+            height_ratios=hr,
+            width_ratios=wr,
+            hspace=0.03,
+            wspace=0.03,
+        )
     ax = fig.add_subplot(gs[1, 2])
-    im = ax.imshow(X, aspect="auto", cmap=FACTOR_CMAP, vmin=0, vmax=vmax, interpolation="nearest")
+    im = ax.imshow(
+        X, aspect="auto", cmap=FACTOR_CMAP, vmin=0, vmax=vmax, interpolation="nearest"
+    )
     ax.set_yticks(range(nrow))
     if gene_colors:
         # each label as a row of words, so that each gene can have its own colour, where the tick label would be
         ax.set_yticklabels([""] * nrow)
-        to_row = matplotlib.transforms.blended_transform_factory(ax.transAxes, ax.transData)
+        to_row = matplotlib.transforms.blended_transform_factory(
+            ax.transAxes, ax.transData
+        )
         ink = plt.rcParams["ytick.labelcolor"]
-        ink = plt.rcParams["ytick.color"] if ink == "inherit" else ink      # the colour of the plain labels
+        ink = (
+            plt.rcParams["ytick.color"] if ink == "inherit" else ink
+        )  # the colour of the plain labels
         for r, f in enumerate(rows):
-            _words(ax, (0, r), [f], [sig.get(f, [])], gene_colors, fontsize - 0.5, ink, to_row, (1.0, 0.5), (-1.5, 0))
+            _words(
+                ax,
+                (0, r),
+                [f],
+                [sig.get(f, [])],
+                gene_colors,
+                fontsize - 0.5,
+                ink,
+                to_row,
+                (1.0, 0.5),
+                (-1.5, 0),
+            )
     else:
-        ax.set_yticklabels([f"{f}  {' '.join(sig.get(f, []))}" for f in rows], fontsize=fontsize - 0.5,
-                           style="italic")
+        ax.set_yticklabels(
+            [f"{f}  {' '.join(sig.get(f, []))}" for f in rows],
+            fontsize=fontsize - 0.5,
+            style="italic",
+        )
     ax.tick_params(axis="y", length=0, pad=1.5)
     bounds = np.cumsum([0] + [int((cells["label"] == g).sum()) for g in groups])
     ax.set_xticks([])
@@ -549,46 +766,96 @@ def programmes(
         cell_values = [cells["label"]]
     else:
         cell_values = [obs[c].astype(str).loc[cells.index] for c in cols]
-        strip_colors = [_group_colors(model, c, list(dict.fromkeys(v))) for c, v in zip(cols, cell_values)]
+        strip_colors = [
+            _group_colors(model, c, list(dict.fromkeys(v)))
+            for c, v in zip(cols, cell_values)
+        ]
     for c in extra:
         v = obs[c].astype(str).loc[cells.index]
-        vals = [str(x) for x in obs[c].cat.categories if str(x) in set(v)] if hasattr(obs[c], "cat") else sorted(set(v))
+        vals = (
+            [str(x) for x in obs[c].cat.categories if str(x) in set(v)]
+            if hasattr(obs[c], "cat")
+            else sorted(set(v))
+        )
         cell_values.append(v)
         strip_colors.append(_group_colors(model, c, vals))
-    tb.imshow([[matplotlib.colors.to_rgb(cm[x]) for x in v] for cm, v in zip(strip_colors, cell_values)],
-              aspect="auto", interpolation="nearest")
+    tb.imshow(
+        [
+            [matplotlib.colors.to_rgb(cm[x]) for x in v]
+            for cm, v in zip(strip_colors, cell_values)
+        ],
+        aspect="auto",
+        interpolation="nearest",
+    )
     for i in range(1, len(cell_values)):
         tb.axhline(i - 0.5, color="white", lw=0.6)
     tb.axis("off")
     n_strips = len(cell_values)
-    labels = strip_labels if strip_labels is not None else (cols + extra if n_strips > 1 else None)
+    labels = (
+        strip_labels
+        if strip_labels is not None
+        else (cols + extra if n_strips > 1 else None)
+    )
     if labels is not None:
         if len(labels) != n_strips:
-            raise ValueError("strip_labels needs one label per groupby column and per annotate column.")
+            raise ValueError(
+                "strip_labels needs one label per groupby column and per annotate column."
+            )
         for i, t in enumerate(labels):
-            tb.text(-0.01, i, str(t), transform=matplotlib.transforms.blended_transform_factory(tb.transAxes, tb.transData),
-                    ha="right", va="center", fontsize=fontsize - 0.5, color=_INK)
+            tb.text(
+                -0.01,
+                i,
+                str(t),
+                transform=matplotlib.transforms.blended_transform_factory(
+                    tb.transAxes, tb.transData
+                ),
+                ha="right",
+                va="center",
+                fontsize=fontsize - 0.5,
+                color=_INK,
+            )
     if legend and n_strips == 1:
         tb.legend(
-            handles=[matplotlib.patches.Patch(color=colors[g], label=f"{g} ({b - a:,})") for g, a, b in zip(groups, bounds[:-1], bounds[1:])],
-            loc="lower center", bbox_to_anchor=(0.5, 1.05), ncol=legend_ncol or min(len(groups), 5), frameon=False,
-            fontsize=fontsize - 0.5, handlelength=1.0, handleheight=0.8, columnspacing=1.2, borderaxespad=0,
+            handles=[
+                matplotlib.patches.Patch(color=colors[g], label=f"{g} ({b - a:,})")
+                for g, a, b in zip(groups, bounds[:-1], bounds[1:])
+            ],
+            loc="lower center",
+            bbox_to_anchor=(0.5, 1.05),
+            ncol=legend_ncol or min(len(groups), 5),
+            frameon=False,
+            fontsize=fontsize - 0.5,
+            handlelength=1.0,
+            handleheight=0.8,
+            columnspacing=1.2,
+            borderaxespad=0,
         )
     elif legend:
         for i, (cm, v) in enumerate(zip(strip_colors, cell_values)):
             counts = v.value_counts()
             leg = tb.legend(
-                handles=[matplotlib.patches.Patch(color=cm[x], label=f"{x} ({counts[x]:,})") for x in cm],
-                loc="lower left" if i % 2 == 0 else "lower right", bbox_to_anchor=(0.0 if i % 2 == 0 else 1.0, 1.05 + 0.5 * (i // 2)),
-                ncol=legend_ncol or min(len(cm), 3), frameon=False, fontsize=fontsize - 0.5, handlelength=1.0,
-                handleheight=0.8, columnspacing=1.0, borderaxespad=0,
+                handles=[
+                    matplotlib.patches.Patch(color=cm[x], label=f"{x} ({counts[x]:,})")
+                    for x in cm
+                ],
+                loc="lower left" if i % 2 == 0 else "lower right",
+                bbox_to_anchor=(0.0 if i % 2 == 0 else 1.0, 1.05 + 0.5 * (i // 2)),
+                ncol=legend_ncol or min(len(cm), 3),
+                frameon=False,
+                fontsize=fontsize - 0.5,
+                handlelength=1.0,
+                handleheight=0.8,
+                columnspacing=1.0,
+                borderaxespad=0,
             )
             tb.add_artist(leg)
     # the graph
     gx = fig.add_subplot(gs[1, 0], sharey=ax)
     y = {f: float(i) for i, f in enumerate(rows)}
     if place_parents not in ("edges", "tree"):
-        raise ValueError(f"place_parents must be 'edges' or 'tree', not {place_parents!r}.")
+        raise ValueError(
+            f"place_parents must be 'edges' or 'tree', not {place_parents!r}."
+        )
     for k in range(layer + 1, top_layer + 1):
         below = model.layer_names[k - 1]
         held = set(obs[below].astype(str).unique()) if below in obs.columns else set()
@@ -610,16 +877,26 @@ def programmes(
             y[u] = sum(w * y[c] for c, w in ch) / sum(w for _, w in ch)
         # within half a row, a factor placed by the children it is the strongest parent of comes first, so that a
         # factor placed by the children of others does not push it away from its own
-        order = sorted(shown[k], key=lambda f: y[f] + (0.0 if f in placed_by_own or place_parents != "tree" else 0.5))
+        order = sorted(
+            shown[k],
+            key=lambda f: y[f]
+            + (0.0 if f in placed_by_own or place_parents != "tree" else 0.5),
+        )
         ys = [y[f] for f in order]
         for i in range(1, len(ys)):
-            ys[i] = max(ys[i], ys[i - 1] + max(1.0, min(1.45, (nrow - 1) / max(len(ys) - 1, 1))))
+            ys[i] = max(
+                ys[i], ys[i - 1] + max(1.0, min(1.45, (nrow - 1) / max(len(ys) - 1, 1)))
+            )
         shift = np.mean([y[f] for f in order]) - np.mean(ys)
         for f, v in zip(order, ys):
             y[f] = v + shift
     xpos = lambda k: top_layer - k  # noqa: E731
     nfs = fontsize - 1.8 if node_fontsize is None else float(node_fontsize)
-    halo = [patheffects.withStroke(linewidth=1.6, foreground="white")] if node_label_halo else None
+    halo = (
+        [patheffects.withStroke(linewidth=1.6, foreground="white")]
+        if node_label_halo
+        else None
+    )
 
     def _node_words(f):
         gl = sig.get(f, [])[:2]
@@ -628,24 +905,52 @@ def programmes(
         return gl if len(" ".join(gl)) <= 9 else gl[:1]
 
     for k, u, c, w in edges:
-        gx.plot([xpos(k), xpos(k - 1)], [y[u], y[c]], color=_EDGE, lw=0.4 + 2.6 * w, alpha=0.35 + 0.6 * w,
-                solid_capstyle="round", zorder=1)
+        gx.plot(
+            [xpos(k), xpos(k - 1)],
+            [y[u], y[c]],
+            color=_EDGE,
+            lw=0.4 + 2.6 * w,
+            alpha=0.35 + 0.6 * w,
+            solid_capstyle="round",
+            zorder=1,
+        )
     pcols = [pie_colors[g] for g in pie_cats]
-    pending = []      # node labels placed once the axes are final (node_label_placement="clear")
+    pending = (
+        []
+    )  # node labels placed once the axes are final (node_label_placement="clear")
     for k in range(layer, top_layer + 1):
         for f in shown[k]:
-            _pie(gx, xpos(k), y[f], use[f], pcols, pie_size if k > layer else 0.7 * pie_size)
+            _pie(
+                gx,
+                xpos(k),
+                y[f],
+                use[f],
+                pcols,
+                pie_size if k > layer else 0.7 * pie_size,
+            )
             if k > layer:
                 gl = sig.get(f, [])[:2]
                 if node_labels in ("both", "names"):
-                    gx.text(xpos(k), y[f] - 0.42, f, fontsize=fontsize - 1.6, color=_INK_2, ha="center", va="bottom")
+                    gx.text(
+                        xpos(k),
+                        y[f] - 0.42,
+                        f,
+                        fontsize=fontsize - 1.6,
+                        color=_INK_2,
+                        ha="center",
+                        va="bottom",
+                    )
                 if node_labels in ("both", "genes"):
                     # with the genes alone, every other layer has them above its nodes, so that the labels of
                     # neighbouring layers do not run into each other
                     above = node_labels == "genes" and (k - layer) % 2 == 0
                     words = _node_words(f)
                     if not repeat_node_labels and k < top_layer:
-                        ups = [(w, u) for kk, u, c, w in edges if kk == k + 1 and c == f and u in shown[k + 1]]
+                        ups = [
+                            (w, u)
+                            for kk, u, c, w in edges
+                            if kk == k + 1 and c == f and u in shown[k + 1]
+                        ]
                         if ups and _node_words(max(ups)[1]) == words:
                             continue
                     if node_label_placement == "clear":
@@ -653,24 +958,61 @@ def programmes(
                         continue
                     yl = y[f] - 0.42 if above else y[f] + 0.42
                     if gene_colors and any(g in gene_colors for g in words):
-                        _words(gx, (xpos(k), yl), [], [words], gene_colors, nfs, _INK_2, gx.transData,
-                               (0.5, 0.0 if above else 1.0), (0, 0), halo=node_label_halo)
+                        _words(
+                            gx,
+                            (xpos(k), yl),
+                            [],
+                            [words],
+                            gene_colors,
+                            nfs,
+                            _INK_2,
+                            gx.transData,
+                            (0.5, 0.0 if above else 1.0),
+                            (0, 0),
+                            halo=node_label_halo,
+                        )
                     else:
-                        gx.text(xpos(k), yl, " ".join(words), fontsize=nfs, color=_INK_2, ha="center",
-                                va="bottom" if above else "top", style="italic", path_effects=halo)
+                        gx.text(
+                            xpos(k),
+                            yl,
+                            " ".join(words),
+                            fontsize=nfs,
+                            color=_INK_2,
+                            ha="center",
+                            va="bottom" if above else "top",
+                            style="italic",
+                            path_effects=halo,
+                        )
     lo = min(y.values()) - 1.0
     for k in range(layer, top_layer + 1):
-        gx.text(xpos(k), lo, model.layer_names[k], fontsize=fontsize - 0.5, color=_INK, ha="center", va="bottom")
+        gx.text(
+            xpos(k),
+            lo,
+            model.layer_names[k],
+            fontsize=fontsize - 0.5,
+            color=_INK,
+            ha="center",
+            va="bottom",
+        )
     gx.set_xlim(-0.45, top_layer - layer + 0.3)
     gx.axis("off")
     if show_means:  # mean use per population
         bx = fig.add_subplot(gs[1, 3], sharey=ax)
         h = 0.8 / len(groups)
         # with several groupby columns, each bar has the colour of its value of the first column
-        bar_colors = colors if colors is not None else {g: strip_colors[0][g.split(_SEP)[0]] for g in groups}
+        bar_colors = (
+            colors
+            if colors is not None
+            else {g: strip_colors[0][g.split(_SEP)[0]] for g in groups}
+        )
         for i, g in enumerate(groups):
-            bx.barh(np.arange(nrow) - 0.4 + h * (i + 0.5), mean0.loc[g, rows].to_numpy(), height=h * 0.92,
-                    color=bar_colors[g], lw=0)
+            bx.barh(
+                np.arange(nrow) - 0.4 + h * (i + 0.5),
+                mean0.loc[g, rows].to_numpy(),
+                height=h * 0.92,
+                color=bar_colors[g],
+                lw=0,
+            )
         bx.set_xlabel("mean weight", fontsize=fontsize - 0.5, labelpad=1)
         bx.tick_params(axis="y", left=False, labelleft=False)
         bx.tick_params(axis="x", labelsize=fontsize - 1, length=2)
@@ -678,28 +1020,73 @@ def programmes(
             bx.spines[sp].set_visible(False)
     ax.set_ylim(max(nrow - 0.5, max(y.values()) + 0.9), min(-1.1, lo))
     if pending:
-        segments = [((xpos(k), y[u]), (xpos(k - 1), y[c]), 0.4 + 2.6 * w) for k, u, c, w in edges]
+        segments = [
+            ((xpos(k), y[u]), (xpos(k - 1), y[c]), 0.4 + 2.6 * w)
+            for k, u, c, w in edges
+        ]
 
         def draw(k, f, words, anchor, offset):
             if gene_colors and any(g in gene_colors for g in words):
-                return _words(gx, (xpos(k), y[f]), [], [words], gene_colors, nfs, _INK_2, gx.transData, anchor,
-                              offset, halo=node_label_halo)
-            return gx.annotate(" ".join(words), (xpos(k), y[f]), xytext=offset, textcoords="offset points",
-                               ha={0.0: "left", 0.5: "center", 1.0: "right"}[anchor[0]],
-                               va={0.0: "bottom", 0.5: "center", 1.0: "top"}[anchor[1]], fontsize=nfs,
-                               color=_INK_2, style="italic", path_effects=halo, annotation_clip=False)
+                return _words(
+                    gx,
+                    (xpos(k), y[f]),
+                    [],
+                    [words],
+                    gene_colors,
+                    nfs,
+                    _INK_2,
+                    gx.transData,
+                    anchor,
+                    offset,
+                    halo=node_label_halo,
+                )
+            return gx.annotate(
+                " ".join(words),
+                (xpos(k), y[f]),
+                xytext=offset,
+                textcoords="offset points",
+                ha={0.0: "left", 0.5: "center", 1.0: "right"}[anchor[0]],
+                va={0.0: "bottom", 0.5: "center", 1.0: "top"}[anchor[1]],
+                fontsize=nfs,
+                color=_INK_2,
+                style="italic",
+                path_effects=halo,
+                annotation_clip=False,
+            )
 
-        _place_clear(fig, gx, sorted(pending, key=lambda t: -t[0]), {(xpos(k), y[f]): pie_size if k > layer else
-                     0.7 * pie_size for k in range(layer, top_layer + 1) for f in shown[k]}, segments, draw,
-                     lambda k, f: (xpos(k), y[f]))
+        _place_clear(
+            fig,
+            gx,
+            sorted(pending, key=lambda t: -t[0]),
+            {
+                (xpos(k), y[f]): pie_size if k > layer else 0.7 * pie_size
+                for k in range(layer, top_layer + 1)
+                for f in shown[k]
+            },
+            segments,
+            draw,
+            lambda k, f: (xpos(k), y[f]),
+        )
     if embedded:
         cax = ax.inset_axes([0.0, -0.075, 0.35, 0.02])
     else:
         cax = fig.add_axes([0.42, 0.02, 0.2, 0.012])
     cb = fig.colorbar(im, cax=cax, orientation="horizontal")
-    label = colorbar_label if colorbar_label is not None else f"{model.layer_names[layer]} weight of the cell (normalised)"
+    label = (
+        colorbar_label
+        if colorbar_label is not None
+        else f"{model.layer_names[layer]} weight of the cell (normalised)"
+    )
     if embedded:
-        cax.text(-0.04, 0.5, label, transform=cax.transAxes, ha="right", va="center", fontsize=fontsize - 0.5)
+        cax.text(
+            -0.04,
+            0.5,
+            label,
+            transform=cax.transAxes,
+            ha="right",
+            va="center",
+            fontsize=fontsize - 0.5,
+        )
     else:
         cb.set_label(label, fontsize=fontsize - 0.5)
     cb.ax.tick_params(labelsize=fontsize - 1)

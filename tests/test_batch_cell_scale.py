@@ -191,7 +191,9 @@ def test_global_params_layout_self_consistent(models, key):
     assert len(m.global_params) == 2 + m.n_layers + 2
 
     gene_scale_params = np.asarray(m.global_params[0])
-    assert gene_scale_params.ndim == 3 and gene_scale_params.shape[0] == _gs_param_rows(m)
+    assert gene_scale_params.ndim == 3 and gene_scale_params.shape[0] == _gs_param_rows(
+        m
+    )
     n_rows, n_genes = gene_scale_params.shape[1], gene_scale_params.shape[2]
     assert n_rows == m.n_gene_scale_batches
     assert n_genes == m.n_genes

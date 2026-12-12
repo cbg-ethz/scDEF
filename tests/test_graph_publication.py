@@ -147,10 +147,13 @@ def test_show_confidences_labels_the_stability(model):
 
 def test_thin_weight_edges_fade_with_their_width():
     """make_graph(edge_opacity=True): an edge thinner than 1 pt is drawn with opacity equal to its width, so that a
-    near-zero weight, which viewers draw one pixel wide, does not look like a visible edge."""
+    near-zero weight, which viewers draw one pixel wide, does not look like a visible edge.
+    """
     from scdef.plotting.graph import _faded_edge_color
 
-    assert _faded_edge_color("#1f77b4", 4.0) == "#1f77b4"        # 1 pt and wider: unchanged
-    assert _faded_edge_color("#1f77b4", 0.5) == "#1f77b480"      # half opacity at 0.5 pt
-    assert _faded_edge_color(None, 0.0) == "#00000000"           # no colour given: black, transparent at 0 pt
+    assert _faded_edge_color("#1f77b4", 4.0) == "#1f77b4"  # 1 pt and wider: unchanged
+    assert _faded_edge_color("#1f77b4", 0.5) == "#1f77b480"  # half opacity at 0.5 pt
+    assert (
+        _faded_edge_color(None, 0.0) == "#00000000"
+    )  # no colour given: black, transparent at 0 pt
     assert _faded_edge_color("not-a-colour", 0.1) == "not-a-colour"

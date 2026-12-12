@@ -34,7 +34,8 @@ def _window_stop_epoch(losses, patience, tolerance, min_epochs=50):
 
 def _flat_with_sporadic_minima(n=1000, seed=0):
     """A loss that falls fast, then flattens at about 4.62e7 while every 20 epochs a new minimum 3e-5 below the
-    previous one appears (the pattern of the 40,000-cell run, whose new minima came every 15 to 25 epochs)."""
+    previous one appears (the pattern of the 40,000-cell run, whose new minima came every 15 to 25 epochs).
+    """
     rng = np.random.default_rng(seed)
     base = 4.62e7 * (1 + 0.02 * np.exp(-np.arange(n) / 50.0))
     noise = rng.uniform(0, 2e-4, n) * 4.62e7  # each epoch at or above the running floor
@@ -61,7 +62,10 @@ def test_window_rule_does_not_stop_while_the_loss_falls():
 
 
 def test_window_converged_needs_more_epochs_than_the_window():
-    assert window_converged([1.0] * 50, 50, 1e-5) == (False, pytest.approx(float("nan"), nan_ok=True))
+    assert window_converged([1.0] * 50, 50, 1e-5) == (
+        False,
+        pytest.approx(float("nan"), nan_ok=True),
+    )
     conv, gain = window_converged([1.0] * 51, 50, 1e-5)
     assert conv and gain == 0.0
 
