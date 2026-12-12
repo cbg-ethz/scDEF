@@ -218,6 +218,20 @@ def _reference_model_kwargs(
         "lightness_mult": reference_model.lightness_mult,
         "set_alpha_from_cov": reference_model.set_alpha_from_cov,
         "hierarchy_weight": reference_model.hierarchy_weight,
+        "cell_alpha_by_batch": getattr(reference_model, "cell_alpha_by_batch", False),
+        "likelihood": getattr(reference_model, "likelihood", "poisson"),
+        "nb_theta": (
+            float(np.exp(np.log(reference_model.nb_theta_values()).mean()))
+            if getattr(reference_model, "nb_dispersion", "batch") == "gene"
+            and getattr(reference_model, "likelihood", "poisson") == "negative_binomial"
+            and reference_model.nb_theta_values() is not None
+            else reference_model.nb_theta_values().mean().item()
+            if getattr(reference_model, "likelihood", "poisson") == "negative_binomial"
+            and reference_model.nb_theta_values() is not None
+            else getattr(reference_model, "nb_theta", "auto") or "auto"
+        ),
+        "learn_nb_theta": getattr(reference_model, "learn_nb_theta", False),
+        "nb_dispersion": getattr(reference_model, "nb_dispersion", "batch"),
         "marginalize_alpha": reference_model.marginalize_alpha,
         "seed": reference_model.seed,
     }
@@ -591,6 +605,7 @@ def decompose_batch_effects(
     tolerance: float = 1e-4,
     nmf_init: bool = False,
     init_gene_scale: Union[str, np.ndarray] = "reference",
+    batch_dispersion: bool = False,
     **fit_kwargs: Any,
 ) -> "scDEF":
     """Re-learn lower layers under a frozen upper hierarchy to discover batch programs.
@@ -605,7 +620,10 @@ def decompose_batch_effects(
        ``W`` is re-learned while ``z`` stays fixed — preserving the cell-to-group
        assignments as the structural constraint.  Layers below
        ``top_layer`` are fully re-learned (both ``W`` and ``z``).
-       Layers above ``top_layer`` remain completely fixed.
+       Layers above ``top_layer`` remain completely fixed. The factors kept at
+       ``top_layer`` and above are the reference's: filtering the decomposed model,
+       here or later with [`scd.tl.filter`][scdef.tl.filter], never drops them
+       (``filter_factors(fixed_layers=...)``).
 
     **Which half of ``batch_key`` is discarded.** ``batch_key`` in ``scDEF``
     controls two independent quantities:
@@ -700,6 +718,10 @@ def decompose_batch_effects(
             * ``\"prior\"``: only the count-derived prior mean
               (``1 / gene_ratio_init``).
             * an explicit ``(n_genes,)`` array.
+        batch_dispersion: experimental. If True, and the decomposed model keeps the batch key
+            (``batch_cell_scale``) under the negative binomial, keep the reference's inverse dispersion of each
+            batch, which is one number per batch shared by all genes and so cannot carry a gene programme, instead
+            of their mean (the default, False).
         **fit_kwargs: additional keyword arguments forwarded to ``_learn``.
 
     Returns:
@@ -776,11 +798,24 @@ def decompose_batch_effects(
             logger=getattr(reference_model, "logger", None),
         )
     )
+    ref_theta = reference_model.nb_theta_values()
+    if batch_dispersion:
+        if model_kwargs.get("batch_key") is None or ref_theta is None or len(ref_theta) < 2:
+            raise ValueError(
+                "batch_dispersion=True needs a negative binomial reference with one inverse dispersion per batch "
+                "and a decomposed model that keeps the batch key (batch_cell_scale=True)."
+            )
+        model_kwargs["nb_theta"] = [float(x) for x in ref_theta]
     model = scDEF(
         target_adata,
         counts_layer=counts_layer,
         **model_kwargs,
     )
+    if batch_dispersion and [str(b) for b in model.batches] != [str(b) for b in reference_model.batches]:
+        raise ValueError(
+            f"the batches of the decomposed model {list(model.batches)} are not those of the reference "
+            f"{list(reference_model.batches)}, so the per-batch dispersions cannot be carried over."
+        )
     model.alpha = float(reference_model.alpha)
     model.top_alpha = reference_model.top_alpha
     model.update_model_priors(update_alpha_from_cov=False)
@@ -807,6 +842,34 @@ def decompose_batch_effects(
         nmf_init=nmf_init,
         z_init_concentration=100.0,
     )
+
+    if getattr(model, "likelihood", "poisson") == "negative_binomial":
+        # theta was learned with these batches in the reference model: start from it, one value per gene-scale
+        # row (their mean if the rows differ), and keep it during the decomposition
+        ref_theta = (
+            reference_model.nb_theta_values()
+            if hasattr(reference_model, "nb_theta_values")
+            else None
+        )
+        if ref_theta is not None:
+            gp0 = model.global_params[0]
+            rows = int(gp0.shape[1])
+            ref_theta = np.asarray(ref_theta, dtype=float)
+            if ref_theta.ndim == 2:
+                # one value per gene (nb_dispersion="gene"): per row if the rows agree, else their geometric mean
+                th = (
+                    ref_theta
+                    if ref_theta.shape == tuple(gp0[2].shape)
+                    else np.exp(np.log(ref_theta).mean(0, keepdims=True)) * np.ones(gp0[2].shape)
+                )
+                gp0 = gp0.at[2].set(jnp.log(jnp.asarray(th, dtype=gp0.dtype)))
+            else:
+                th = ref_theta if len(ref_theta) == rows else np.full(rows, float(np.mean(ref_theta)))
+                gp0 = gp0.at[2].set(
+                    jnp.log(jnp.asarray(th, dtype=gp0.dtype))[:, None] * jnp.ones_like(gp0[2])
+                )
+            model.global_params = [gp0] + list(model.global_params[1:])
+        model.learn_nb_theta = False
 
     # Overwrite z at top_layer+ with tight distributions at reference values
     # (init_var_params adds Gamma noise; we want exact values for frozen z)

@@ -239,3 +239,46 @@ def test_decompose_top_layer_2(three_layer_model):
     assert not np.allclose(
         actual_z1, ref_z1, rtol=1e-2
     ), "L1 z should be re-learned when top_layer=2"
+
+
+def test_decompose_keeps_the_anchor_and_upper_factors(three_layer_model):
+    """The anchor layer and the layers above it keep the reference's factors.
+
+    Neither the filter at the end of the decomposition nor a later scd.tl.filter
+    re-filters the frozen layers by raw-argmax cell counts, which would drop anchor
+    groups and leave decomposed factors read against groups the reference does not have.
+    """
+    ref = three_layer_model
+    dec = scd.scDEF.decompose_batch_effects(ref, top_layer=1, n_epoch=5)
+
+    def same_as_reference(model):
+        for j in range(1, model.n_layers):
+            assert list(map(int, model.factor_lists[j])) == list(
+                range(len(ref.factor_lists[j]))
+            )
+            assert list(model.factor_names[j]) == list(ref.factor_names[j])
+
+    same_as_reference(dec)
+    # the paper's filter of the decomposed model, made strict on the upper layers
+    z1 = np.asarray(dec.pmeans[f"{dec.layer_names[1]}z"])
+    largest = int(np.bincount(np.argmax(z1, axis=1), minlength=z1.shape[1]).max())
+    scd.tl.filter(
+        dec,
+        brd_min=1.0,
+        ard_min=0.0,
+        n_eff_parents_max=10.0,
+        clarity_min=0.0,
+        min_cells_upper=largest,
+    )
+    same_as_reference(dec)
+    # the same upper-layer filter without fixed layers does drop anchor factors
+    dec.filter_factors(
+        brd_min=0.0,
+        ard_min=0.0,
+        n_eff_parents_max=100.0,
+        clarity_min=0.0,
+        min_cells_upper=largest,
+        filter_up=False,
+        fixed_layers=[],
+    )
+    assert len(dec.factor_lists[1]) < len(ref.factor_lists[1])

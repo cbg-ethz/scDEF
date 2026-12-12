@@ -1,0 +1,8 @@
+# One machine with one GPU: at most one GPU job at a time (scDEF fits, scVI, f-scLVM), CPU jobs alongside.
+cores: 16
+resources:
+  - gpu=1
+software-deployment-method: conda
+printshellcmds: true
+rerun-incomplete: true
+latency-wait: 30

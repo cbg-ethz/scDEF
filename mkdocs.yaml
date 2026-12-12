@@ -116,6 +116,7 @@ nav:
       - Cell type hierarchies in a whole adult animal: examples/scdef-planaria.ipynb
       - Integrating two batches of PBMCs: examples/scdef-pbmcs-2batches.ipynb
       - Identifying interferon-response between two batches of PBMCs: examples/scdef-ifn.ipynb
+      - Shared and patient-specific programs in ovarian cancer: examples/scdef-hgsoc.ipynb
   - API Reference:
       # The section index (navigation.indexes): clicking 'API Reference' lands here.
       - reference/index.md
@@ -132,6 +133,7 @@ nav:
       - Tools:
           - Factors and filtering:
               - filter: reference/tl.filter.md
+              - filter_factors: reference/tl.filter_factors.md
               - factor_diagnostics: reference/tl.factor_diagnostics.md
               - annotate_factors: reference/tl.annotate_factors.md
               - get_factor_annotations: reference/tl.get_factor_annotations.md
@@ -186,6 +188,7 @@ nav:
       - Plotting:
           - Hierarchy graphs:
               - make_graph: reference/pl.make_graph.md
+              - programmes: reference/pl.programmes.md
               - biological_hierarchy: reference/pl.biological_hierarchy.md
               - technical_hierarchy: reference/pl.technical_hierarchy.md
               - global_hierarchy: reference/pl.global_hierarchy.md

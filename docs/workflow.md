@@ -26,6 +26,9 @@ sc.pp.highly_variable_genes(adata, flavor='seurat_v3', layer='counts', n_top_gen
 adata = adata[:, adata.var.highly_variable].copy()
 ```
 
+`flavor='seurat_v3'` needs the `scikit-misc` package, which scDEF does not
+install (`pip install scikit-misc`; see [Installation](installation.md)).
+
 - Any marker genes you intend to check should be added back after HVG selection,
   since selection may drop them.
 - Cell and gene QC filtering (minimum counts, mitochondrial fraction) is the
@@ -39,12 +42,29 @@ model.fit()
 ```
 
 Construction defaults: `n_factors=100` at layer 0, `n_layers=6`, `seed=42`.
+`n_layers` counts the top layer, which has a single factor by default, so `n_layers=6` gives the five layers of
+the paper (100, 40, 16, 6 and 3 factors) below a single top factor.
 `layer_sizes` overrides the geometric schedule with explicit per-layer sizes.
 The number of *used* factors is not `n_factors` — the relevance priors switch
 most of them off, and the explicit filtering step below removes them.
 
+The counts are modelled with a negative binomial likelihood (the default since
+0.9.0): the Poisson mean of the model, with an inverse dispersion θ per batch,
+shared by all genes. Under a Poisson likelihood a gene's information grows with
+its count, so in deeply sequenced data the most abundant genes take a factor
+each; the negative binomial bounds a gene's information by about θ counts per
+cell. θ is estimated from the data at construction, one value per batch
+(`nb_theta="auto"`): from the abundant genes (at least 10 counts per cell on
+average), around each cell's local mean, the mean of its 15 nearest neighbours.
+In shallow data, with no abundant gene, the estimate is the Poisson limit. θ then
+stays fixed. The strength of the hierarchy (`alpha`) comes from the information
+per cell under the likelihood. `likelihood="poisson"` gives the model of scDEF 0.8
+and earlier, and `nb_theta=` sets θ.
+
 Training defaults, all passed to `fit()`: `n_epoch=1000`, `lr=0.1`,
-`batch_size=256`, `num_samples=100`. `n_epoch` is a **maximum per round**:
+`batch_size="auto"`, `num_samples=100`. `"auto"` uses minibatches of
+`max(256, ceil(n_cells / 90))` cells, so an epoch has at most 90 minibatches
+(256 cells up to 23,040 cells, larger minibatches above). `n_epoch` is a **maximum per round**:
 training stops early once the *relative* improvement over the best loss so far
 stays below `tolerance=1e-5` for `patience=50` consecutive epochs, and never
 before `min_epochs=50`.
@@ -69,8 +89,12 @@ It does not apply to a re-fit, which warm-starts from the previous posterior.
 `fit()` annotates the model when it finishes, so the cell scores are in
 `model.adata.obsm['X_L0']`, `['X_L1']`, … with no separate annotate step.
 
-It also filters, but **only the upper layers**: `filter=True` calls
-`filter_factors(upper_only=True)`, which keeps every layer-0 factor. Pruning
+The first fit also filters, but **only the upper layers**: `filter=True` calls
+`filter_factors(upper_only=True)`, which keeps every layer-0 factor. A re-fit
+does not (its default is `filter=False`): the filter you apply after it judges
+the layer-0 factors against every upper factor of the re-fit and then prunes the
+upper layers by its own rule, so filter after a re-fit before analysing the
+model. Pruning
 layer 0 — the layer whose factors you actually interpret — is a separate,
 deliberate step, so that the thresholds can be chosen after looking at the
 diagnostics. That is what the loop below is for.
@@ -93,7 +117,12 @@ scd.pl.qc(model)
 The two filters differ. The first keeps the layer-0 factors whose BRD is at least
 1 and removes only those with many effective parents (above 10.1), since the second
 fit re-learns the hierarchy. The second keeps the factors with at most 1.5
-effective parents, or a BRD of at least 4. Their arguments are
+effective parents. It also keeps two kinds of factor without a clear parent: a
+factor that is the largest part of fewer than 0.1% of the cells, which is a gene
+programme rather than a population and may be shared across branches; and a
+factor whose BRD is at least the median BRD of the factors that fit the tree, a
+distinct population without close relatives (the platelets of the 3k PBMCs).
+Their arguments are
 [`LEARN_FIRST_FILTER`][scdef.scDEF.LEARN_FIRST_FILTER] and
 [`LEARN_SECOND_FILTER`][scdef.scDEF.LEARN_SECOND_FILTER]; pass `first_filter=` or
 `second_filter=` to change any of them. Written out, with the diagnostics in
@@ -124,12 +153,12 @@ arguments, `scd.tl.filter(model)` applies the defaults of
 least 0.001, clarity at least 0.5) that `learn` does not use.
 
 A fit depends on its random initialization. The paper fits each data set from
-five seeds and keeps the model with the lowest
+five seeds (42, 1, 2, 3 and 4) and keeps the model with the lowest
 [`final_loss`][scdef.scDEF.final_loss], a choice that does not use any
 annotation:
 
 ```python
-models = [scd.scDEF(adata, counts_layer='counts', seed=s).learn() for s in range(5)]
+models = [scd.scDEF(adata, counts_layer='counts', seed=s).learn() for s in [42, 1, 2, 3, 4]]
 model = min(models, key=lambda m: m.final_loss())
 ```
 
@@ -462,6 +491,8 @@ per-gene batch term to expose what that term absorbed:
 ref = scd.scDEF(adata, counts_layer='counts', batch_key='Experiment')
 ref.learn()
 dec = scd.scDEF.decompose_batch_effects(ref, top_layer=2)
+scd.tl.filter(dec, batch_key='Experiment', brd_min=1.0, ard_min=0.0,
+              n_eff_parents_max=10.0, clarity_min=0.0)
 
 rep = scd.tl.batch_structure_report(dec)
 flagged = rep.index[rep['shape'].isin(['branch_split', 'branch_skewed'])]
@@ -480,6 +511,10 @@ this is layer 2 for the PBMC and ovarian cancer data, so that a batch effect can
 appear at layers 0 and 1; the default, layer 1, suits data whose layer 2 is too
 coarse.
 
+The paper then filters the decomposed model as above: it keeps the layer-0
+factors with a BRD of at least 1 and an average effective number of parents of
+at most 10, and turns off the ARD and clarity thresholds of the default filter.
+
 [`get_batch_technical_factors`][scdef.tl.get_batch_technical_factors] reads back
 what was flagged. Two gene-side views complement the report:
 [`get_batch_specific_genes_from_gene_scale`][scdef.tl.get_batch_specific_genes_from_gene_scale]
@@ -489,7 +524,7 @@ scores which decomposed factors look like it.
 
 `ref` is the representation to use downstream; `dec` is the diagnostic. The
 report describes geometry, not cause — the same columns rank a stress program
-highest on two runs of one donor and the interferon response highest on
+highest on two donors and the interferon response highest on
 stimulated versus control cells, so which factors to flag is a decision from the
 experimental design, not a threshold. See
 [`batch_structure_report`][scdef.tl.batch_structure_report] for the columns and
@@ -518,6 +553,9 @@ batch-aligned factors are technical and get flagged, while in
 [Identifying signatures of interferon-response in PBMCs](examples/scdef-ifn.ipynb)
 the batch-aligned factor is the interferon response — the result the experiment
 was run to find — and flagging it would delete the answer.
+In [Shared and patient-specific programmes in ovarian cancer](examples/scdef-hgsoc.ipynb)
+the batches are patients, and the factors specific to one patient are the
+programmes of that tumour, so they are kept as well.
 
 The geometry alone does not separate the two. Use the experimental design:
 a per-batch split of one population is technical; a coherent, cell-type-restricted
@@ -584,12 +622,16 @@ import scdef as scd
 
 CELLTYPE_KEY = 'celltypes'      # your annotation column, or None
 
-# 1. input: QC'd, raw counts kept in a layer, HVG-filtered
-adata.layers['counts'] = adata.X.copy()
+# 1. input: QC'd raw counts, kept in a layer for scDEF, HVG-filtered
+adata.layers['counts'] = adata.X.copy()        # scDEF fits these
+sc.pp.normalize_total(adata, target_sum=1e4)   # adata.X: log-normalized, for the PCA
+sc.pp.log1p(adata)
 sc.pp.highly_variable_genes(adata, flavor='seurat_v3', layer='counts', n_top_genes=4000)
 adata = adata[:, adata.var.highly_variable].copy()
+sc.pp.scale(adata, max_value=10)
+sc.pp.pca(adata)    # obsm['X_pca']: learn() initializes the hierarchy from it
 
-# a scanpy embedding, if you want to plot scDEF's obs columns with sc.pl.umap
+# a scanpy embedding on that PCA, if you want to plot scDEF's obs columns with sc.pl.umap
 sc.pp.neighbors(adata)
 sc.tl.umap(adata)
 sc.pl.umap(adata, color=CELLTYPE_KEY)   # also writes uns[f'{CELLTYPE_KEY}_colors'],
@@ -611,6 +653,7 @@ scd.tl.factor_diagnostics(model)               # also refreshes the signatures
 
 # 5. flag technical factors: names read off the diagnostics plot, or by criteria
 scd.tl.set_technical_factors(model)
+scd.tl.get_technical_factors(model)   # check them: a rare cell type can fail the same criteria
 
 # 6. split the hierarchy into its biological / technical / global views
 scd.tl.make_hierarchies(model)
@@ -630,6 +673,7 @@ scd.pl.umap(model, color=CELLTYPE_KEY)
 marker_genes, _ = scd.tl.marker_genes(model, top_genes=20)
 
 # 10. if marker sets are known, check the signatures recovered them
+markers = {'B': ['MS4A1', 'CD79A'], 'NK': ['GNLY', 'NKG7']}   # {annotation value: genes}, your own sets
 scd.pl.signatures_scores(model, CELLTYPE_KEY, markers, top_genes=20)
 ```
 

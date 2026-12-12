@@ -84,7 +84,7 @@ jobs:
         with:
           path: data
           key: scanpy-datasets-pbmc3k
-      - run: poetry install --with dev,extras
+      - run: poetry install --with dev
       - name: Run integration tests
         run: poetry run pytest tests/test_integration.py -v -m "not network"
 

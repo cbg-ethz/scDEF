@@ -49,6 +49,7 @@ preferred over calling the model's own `filter_factors` directly.
 | | |
 |---|---|
 | [`scdef.tl.filter`](tl.filter.md) | Filter factors and refresh the diagnostics and signatures in one step. |
+| [`scdef.tl.filter_factors`](tl.filter_factors.md) | The same function as `scdef.tl.filter`, under its definition name. |
 | [`scdef.tl.factor_diagnostics`](tl.factor_diagnostics.md) | Compute/store factor diagnostics in `model.adata.uns['factor_obs']`. |
 | [`scdef.tl.annotate_factors`](tl.annotate_factors.md) | Attach descriptive annotations to factors in `adata.uns['factor_obs']`. |
 | [`scdef.tl.get_factor_annotations`](tl.get_factor_annotations.md) | Look up `factor_obs['annotation']` values for factor names. |
@@ -75,6 +76,9 @@ than simply taking the top N.
 | [`scdef.tl.get_technical_signature`](tl.get_technical_signature.md) | Consensus gene signature over the factors flagged as technical. |
 | [`scdef.tl.get_global_signature`](tl.get_global_signature.md) | Consensus gene signature over global layer-0 factors. |
 | [`scdef.tl.gsea`](tl.gsea.md) | Run Enrichr pathway enrichment for cached signatures across layers. |
+| [`scdef.tl.marker_genes`](tl.marker_genes.md) | Marker genes of every factor of every layer, ranked by their marker scores. |
+| [`scdef.tl.marker_scores`](tl.marker_scores.md) | Marker scores of the factors of one layer: genes that distinguish each factor's cells. |
+| [`scdef.tl.marker_scores_from_usages`](tl.marker_scores_from_usages.md) | Marker scores of factors from any count matrix and per-cell factor usages (cNMF gene spectra scores). |
 
 ### Batch and technical structure
 

@@ -23,7 +23,8 @@ def test_scdef_hierarchy_weight_scales_cov_alpha():
         hierarchy_weight=0.25,
         seed=1,
     )
-    median_lib = float(np.median(base.batch_lib_sizes))
+    # the information per cell: the library size under the Poisson, the effective library under the negative binomial
+    median_lib = float(np.median(base._information_lib_sizes()))
     assert base.alpha == pytest.approx(median_lib / 8.0)
     assert scaled.alpha == pytest.approx(0.25 * median_lib / 8.0)
 
@@ -42,5 +43,5 @@ def test_iscdef_default_hierarchy_weight():
         seed=1,
     )
     assert model.hierarchy_weight == 0.25
-    median_lib = float(np.median(model.batch_lib_sizes))
+    median_lib = float(np.median(model._information_lib_sizes()))
     assert model.alpha == pytest.approx(0.25 * median_lib / model.layer_sizes[0])

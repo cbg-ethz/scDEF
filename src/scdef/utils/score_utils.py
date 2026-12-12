@@ -103,8 +103,12 @@ def compute_fscore(tp, fp, fn):
 
 
 def score_signature(inf_signature, markers_list, nonmarkers_list):
-    # true positive: marker for this type is in signature
-    # true negative: marker for another type is not in signature
+    """F1 score of a signature against a marker list, 2 TP / (2 TP + FP + FN).
+
+    TP: signature genes in ``markers_list``; FP: signature genes in ``nonmarkers_list``
+    (the genes that mark other types); FN: genes of ``markers_list`` missing from the
+    signature. Signature genes in neither list are not counted.
+    """
     tp = sum([1 for gene in inf_signature if gene in markers_list])
     fp = sum([1 for gene in inf_signature if gene in nonmarkers_list])
     fn = sum([1 for gene in markers_list if gene not in inf_signature])

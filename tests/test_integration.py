@@ -108,6 +108,8 @@ def test_scdef():
     model.logger.info(model.factor_lists)
 
     model.fit(n_epoch=10)
+    # a refit leaves its upper layers unfiltered: filter before analysing the model, as learn() does
+    model.filter_factors(brd_min=1.0, min_cells_lower=0)
 
     lr_batch = scd.tl.get_batch_specific_genes_from_gene_scale(model)
     assert lr_batch.shape == (model.adata.n_vars, model.n_batches)
@@ -429,7 +431,8 @@ def test_iscdef_make_graph_with_signatures():
     assert g is not None
     source = g.source if isinstance(g.source, str) else str(g.source)
     assert "<B>" in source
-    assert any(f"<B>{gene}</B>" in source for gene in b_genes)
+    # marker genes are bold, and every gene name is italic
+    assert any(f"<B><I>{gene}</I></B>" in source for gene in b_genes)
 
 
 def test_iscdef_hierarchical_l0_marker_genes_use_marker_block_not_slot():

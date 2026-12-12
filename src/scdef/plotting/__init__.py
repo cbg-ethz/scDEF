@@ -25,6 +25,7 @@ from .factors import (
     factor_gini,
     factor_gene_uncertainty_boxplot,
 )
+from .programmes import programmes
 from .trajectory import (
     multilevel_paga,
     trajectory_heatmap,
@@ -43,6 +44,7 @@ from ._qc import (
 
 __all__ = [
     "make_graph",
+    "programmes",
     "technical_hierarchy",
     "global_hierarchy",
     "biological_hierarchy",

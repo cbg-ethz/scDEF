@@ -1,0 +1,174 @@
+# Configuration of the workflow that reproduces the scDEF paper.
+# Every constant of the analyses is here or in markers.yaml / picks.yaml; the scripts hard-code none.
+
+results: results            # every output goes under this directory (relative to the reproducibility directory)
+seeds: [42, 1, 2, 3, 4]     # random initialisations of every scDEF fit; the lowest final loss is kept
+
+# Raw inputs, read from raw_dir/<file> (the download rules write there). `url` (and `md5` where recorded) let the
+# download rules fetch a file; entries without a URL must be obtained by hand, as their comments describe.
+# A machine's config/local.yaml (not in the repository) can set `path` per entry to files that already exist there.
+raw_dir: raw
+raw:
+  pbmcs3k_matrix:        # directory with matrix.mtx, genes.tsv, barcodes.tsv
+    file: pbmcs3k/filtered_gene_bc_matrices/hg19
+    url: https://cf.10xgenomics.com/samples/cell/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz
+  pbmcs3k_annotations:   # meta.data of the SeuratData object pbmc3k.final (column seurat_annotations), shipped here
+    path: resources/pbmc3k_annotations.csv
+  pbmcsca:               # SeuratData pbmcsca (Ding et al. 2020), converted to h5ad: raw counts in X, the meta.data as obs
+    file: pbmcsca/pbmcsca.h5ad
+  ifnb:                  # SeuratData ifnb (Kang et al. 2018), converted to h5ad (raw counts in X), with its meta.data as CSV
+    file: ifnb/ifnb.h5ad
+  ifnb_metadata:
+    file: ifnb/ifnb_metadata.csv
+  planaria:              # Plass et al. 2018, preprocessed as in the scanpy PAGA analysis of these data
+    file: planaria/planaria_pp.h5ad
+  hgsoc:                 # GEO GSE165897 (Zhang et al. 2022): the cancer cells, raw counts in layers["counts"], 4,000 genes
+    file: hgsoc/hgsoc_cancer_preprocessed.h5ad
+  visium:                # 10x Genomics CytAssist FFPE Human Breast Cancer: the filtered feature matrix and spatial/
+    file: visium
+    count_file: CytAssist_FFPE_Human_Breast_Cancer_filtered_feature_bc_matrix.h5
+  pancreas:
+    file: pancreas/human_pancreas_norm_complexBatch.h5ad
+    url: https://figshare.com/ndownloader/files/24539828
+  crc_annotation:
+    file: crc/GSE132465_GEO_processed_CRC_10X_cell_annotation.txt.gz
+    url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE132nnn/GSE132465/suppl/GSE132465_GEO_processed_CRC_10X_cell_annotation.txt.gz
+  crc_counts:
+    file: crc/GSE132465_GEO_processed_CRC_10X_raw_UMI_count_matrix.txt.gz
+    url: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE132nnn/GSE132465/suppl/GSE132465_GEO_processed_CRC_10X_raw_UMI_count_matrix.txt.gz
+
+# Prepared data sets: one AnnData per data set (results/data/<name>/prepared.h5ad), with raw counts in
+# layers["counts"] and the PCA that the hierarchical initialisation of scDEF reads in obsm["X_pca"].
+datasets:
+  pbmcs3k:
+    prepare: pbmcs3k
+    markers: pbmcs3k_tutorial          # kept among the selected genes (markers.yaml)
+    label: Cell types
+    batch: null
+  pbmcs3k_iscdef:                      # the same cells, with the iscDEF marker sets kept among the genes
+    prepare: pbmcs3k
+    markers: pbmcs3k_iscdef_resolved
+    label: Cell types
+    batch: null
+  pbmcs2b:
+    prepare: pbmcs2b
+    markers: pbmcs2b_tutorial
+    label: CellType
+    batch: Experiment
+  pbmcsifn:
+    prepare: pbmcsifn
+    label: seurat_annotations
+    batch: stim
+  planaria:
+    prepare: planaria
+    label: clusters
+    batch: null
+  hgsoc:
+    prepare: hgsoc
+    label: cell_subtype
+    batch: patient_id
+  visium:
+    prepare: visium
+    label: null
+    batch: null
+  pancreas:
+    prepare: pancreas
+    label: Cell types
+    batch: Batch
+  crc:
+    prepare: crc
+    label: Cell types
+    batch: Batch
+  crc_epithelium:                      # healthy and tumour epithelium (Supplementary Figure healthy_tumour)
+    prepare: crc_epithelium
+    label: class
+    batch: patient
+  crc_epithelium_pair:                 # tumour epithelium of one patient, normal of another; the batch is the tissue
+    prepare: crc_epithelium_pair       # (Supplementary Figure healthy_tumour)
+    label: class
+    batch: class
+
+preparation:
+  n_top_genes: 4000
+  pancreas:
+    count_cap: 30000                   # cells above this total are scaled down to it (read-based technologies)
+  crc:
+    max_total: 20000                   # subsample above this many cells ...
+    per_patient: 1000                  # ... to at most this many per patient (numpy default_rng(0))
+  crc_epithelium:
+    min_cells: 100                     # patients with at least this many epithelial cells in tumour and in normal
+    max_total: 20000
+    per_group: 1000
+  crc_epithelium_pair:                 # the patient with the most normal epithelium (189 cells), and the patient
+    normal_patient: SMC09              # with the most tumour epithelium among the others (1,093 cells)
+    tumour_patient: SMC01
+    min_cells_per_gene: 10             # genes detected in fewer cells are removed before the gene selection
+  planaria_gene_names:                 # transcript ids renamed to the gene symbols used in the text
+    dd_Smed_v6_659_0: piwi
+    dd_Smed_v6_332_0: prog-1
+    dd_Smed_v6_363_0: prog-2-2
+    dd_Smed_v6_920_0: agat1
+    dd_Smed_v6_432_0: mhc
+    dd_Smed_v6_12634_0: myoD
+    dd_Smed_v6_6208_0: chat
+    dd_Smed_v6_3977_0: snap25
+    dd_Smed_v6_1117_0: npp-18
+    dd_Smed_v6_8548_0: ncam-2
+    dd_Smed_v6_19336_0: gbrb-1
+    dd_Smed_v6_9893_0: smed-coe
+    dd_Smed_v6_8494_0: roboA
+    dd_Smed_v6_14852_0: netrin
+    dd_Smed_v6_13817_0: musashi
+    dd_Smed_v6_1013_0: pmp-7
+    dd_Smed_v6_364_0: vim-1
+    dd_Smed_v6_11310_0: egfr
+
+# scDEF fits of the real data. Each kind is fitted from every seed with scDEF.learn() and the lowest final loss is
+# kept; `decompose` decomposes the kept batch-annotated model (Methods, "Batch effect decomposition").
+fits:
+  pbmcs3k: {kinds: [nobatch]}
+  planaria: {kinds: [nobatch]}
+  visium: {kinds: [nobatch]}
+  pbmcs2b: {kinds: [nobatch, batch], decompose: true}
+  pbmcsifn: {kinds: [nobatch, batch], decompose: true}
+  hgsoc: {kinds: [batch], decompose: true}
+  pancreas: {kinds: [batch]}
+  crc: {kinds: [batch], decompose: true}
+  crc_epithelium: {kinds: [batch]}
+  crc_epithelium_pair: {kinds: [nobatch, batch]}
+  pbmcs3k_iscdef: {kinds: [iscdef_resolved, iscdef_coarse]}
+
+# The posterior predictive check of each layer-0 factor (scd.tl.factor_predictive_check) and the removal of the factors
+# that fail it, without training again (scd.tl.drop_factors): the model of the 3k PBMC case study.
+# The benchmarks keep the models as learned. Output: fits/<data set>/checked/best (model, fits.json, the check).
+predictive_check:
+  pbmcs3k: {kind: nobatch, n_replicates: 30, top_genes: 10, min_ratio: 0.75, seed: 0}
+
+decomposition:
+  top_layer: 2
+  filter: {brd_min: 1.0, ard_min: 0.0, n_eff_parents_max: 10.0, clarity_min: 0.0}
+
+iscdef:                                # the informed models of the 3k PBMCs (Supplementary Figure pbmcs3k_iscdef)
+  iscdef_resolved:
+    markers: pbmcs3k_iscdef_resolved
+    model: {markers_layer: 0, add_other: 1}
+    fit: {tolerance: 0.001, z_init_concentration: 2.0}
+    filter: {brd_min: 0.0, n_eff_parents_max: 10.0, ard_min: 0.0, filter_up: true, min_cells_upper: 1}
+  iscdef_coarse:
+    markers: pbmcs3k_iscdef_coarse
+    model: {markers_layer: 2, add_other: 1, decay_factor: 2}
+    fit: {n_rounds: 1, z_init_concentration: 1.0, tolerance: 0.001, n_epochs: 1000}
+    filter: {brd_min: 1.0, clarity_min: 0.0, ard_min: 0.0, n_eff_parents_max: 10.0, filter_up: true, min_cells_upper: 1}
+
+# Reuse: instead of fitting, link saved models into results/fits/<data>/<kind>/best.
+# With `enabled: true`, every figure and analysis rule runs from these models, which is how the figures of the
+# paper were made; with `enabled: false` the models are fitted anew (GPU fits are not bit-reproducible, so the
+# choices in picks.yaml must then be checked against the new models). Empty here: nothing is reused.
+reuse:
+  enabled: false
+  models: {}           # <data>/<kind>: {model: <saved model directory>, log: <fit log>, log_kind: <key in the log>}
+
+# Conda environments. `named` uses existing environments by name (this machine); `files` builds them from envs/*.yaml.
+envs:
+  mode: files
+  named: {scdef: scdef, bench: scdef-bench2, scib: scib-metrics, splatter: scdef-splatter}

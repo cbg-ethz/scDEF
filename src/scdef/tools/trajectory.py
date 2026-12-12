@@ -221,9 +221,10 @@ def build_transition_paths(
     """Build transition paths on a soft inter-layer factor graph.
 
     Unlike [`build_differentiation_paths`][scdef.tl.build_differentiation_paths], which only
-    walks upward, this treats the inter-layer graph as undirected, so a path may rise
-    through a shared parent and descend again — the shape a transition between two
-    states takes.
+    walks upward, a transition path rises from the source through its parents to an
+    ancestor it shares with the target and descends from there to the target — the shape
+    a transition between two states takes. A path never descends and then rises again, so
+    it cannot pass through another factor of the terminal layer.
 
     De novo mode: ``sources=None`` and ``targets=None`` -> all terminal pairs.
     Targeted mode: provide both ``sources`` and ``targets`` factor-name lists.
@@ -303,6 +304,7 @@ def build_transition_paths(
     all_paths: List[List[str]] = []
     path_meta: List[Dict[str, Any]] = []
     seen = set()
+    layer_of = {name: int(meta["layer_idx"]) for name, meta in node_meta.items()}
 
     def _dfs(
         current: str,
@@ -310,6 +312,7 @@ def build_transition_paths(
         visited: set,
         path: List[str],
         collected: List[List[str]],
+        descending: bool,
     ) -> None:
         if len(path) > int(max_path_len):
             return
@@ -319,15 +322,18 @@ def build_transition_paths(
         for nxt in adjacency.get(current, []):
             if nxt in visited:
                 continue
+            rising = layer_of[nxt] > layer_of[current]
+            if rising and descending:
+                continue  # rise, then fall: never up again after a step down
             visited.add(nxt)
             path.append(nxt)
-            _dfs(nxt, target, visited, path, collected)
+            _dfs(nxt, target, visited, path, collected, descending or not rising)
             path.pop()
             visited.remove(nxt)
 
     for src, tgt in endpoint_pairs:
         collected: List[List[str]] = []
-        _dfs(src, tgt, {src}, [src], collected)
+        _dfs(src, tgt, {src}, [src], collected, False)
         if len(collected) == 0:
             continue
 
@@ -408,9 +414,13 @@ def score_paths(
     describes that cell at all. Read them together — a position is only meaningful
     for a cell whose affinity is high.
 
-    Differentiation paths (root to leaf): the position averages the coordinates of
-    all path nodes, weighted by the cell's scores on them, and the affinity is the
-    share of the cell's total score that falls on the path.
+    Differentiation paths (top to leaf): the position is the cell's normalised
+    weight on the path's node, averaged over the path's layers that have more than
+    one factor: 1 when the cell's weight stays on the path at every layer, and
+    lower the higher up the cell's weight leaves the path. A layer with a single
+    factor, such as a single root, is left out, as its normalised weight is 1 for
+    every cell. The affinity is the share of the cell's total score that falls
+    on the path.
 
     Transition paths (a terminal factor, up to a shared ancestor, down to another
     terminal factor): the position uses only the path's terminal-layer nodes, the
@@ -536,9 +546,16 @@ def score_paths(
         else:
             path_mass = np.sum(s, axis=1)
             affinity = np.clip(path_mass / total_mass, 0.0, 1.0)
-            denom = np.clip(path_mass, float(eps), None)
-            w = s / denom[:, None]
-            pos = np.sum(w * coords[None, :], axis=1)
+            shares = np.vstack(
+                [
+                    share_mats[layers_of[k]][:, slot_maps[layers_of[k]][nodes[k]]]
+                    for k in range(len(nodes))
+                ]
+            ).T
+            informative = [
+                k for k in range(len(nodes)) if share_mats[layers_of[k]].shape[1] > 1
+            ] or list(range(len(nodes)))
+            pos = np.mean(shares[:, informative], axis=1)
         aff_mat[:, p_idx] = affinity
         pos[affinity < float(min_affinity)] = np.nan
         pos_mat[:, p_idx] = pos
@@ -622,6 +639,14 @@ def multilevel_paga(
 
     for layer_idx in layers:
         layer_name = model.layer_names[layer_idx]
+        counts = model.adata.obs[layer_name].value_counts()
+        empty = [str(c) for c in model.adata.obs[layer_name].cat.categories if counts.get(c, 0) == 0]
+        if empty:
+            raise ValueError(
+                f"Layer {layer_name} has factors that hold no cells ({', '.join(empty)}), which PAGA "
+                "cannot place. A refit leaves its upper layers unfiltered: run scd.tl.filter (or use "
+                "scDEF.learn) before multilevel_paga."
+            )
 
         if old_layer_name is not None and reuse_pos:
             matches = sc._utils.identify_groups(

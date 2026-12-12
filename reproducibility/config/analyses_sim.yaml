@@ -1,0 +1,210 @@
+# Settings of the simulation-side analyses (rules/analyses_sim.smk): the simulated programmes, the ablation of
+# scDEF's parts, the hierarchy-strength (kappa) and hyperparameter grids, the true-depth grid and the extra baselines,
+# with their figures. Every constant of scripts/analyses_sim/ and _benchmark/sim_analyses*.py is here.
+# The simulated data sets and the settings of the other methods and of the scoring are the benchmark's
+# (config/benchmarks.yaml: benchmarks.sim, benchmarks.methods, benchmarks.scoring).
+analyses_sim:
+
+  # The recommended workflow (scDEF.learn(): fit, filter, fit again, filter again) is used for every scDEF fit below.
+
+  # BLAS threads of the PCA that the hierarchical initialisation of the programme and ablation fits reads (rule
+  # analysis_programmes_scdef_input). The paper's scripts computed it with OpenBLAS's default on the 32-core machine,
+  # and the fits repeat the paper's bit for bit only from that PCA; with fewer cores
+  # the initialisation differs. A key of its own, so that no rule that reads the programmes block sees changed params.
+  scdef_input_threads: 32
+
+  # ------------------------------------------------------------------------------------------------ programmes
+  # Simulated gene programmes on top of the benchmark's nested groups: 250 new genes,
+  # 160 of them in four programmes of 40 genes, active in a share of the cells of a group (or of all cells).
+  programmes:
+    ids: [single_fs2.0_r0, single_fs2.0_r1, single_fs2.0_r2, single_fs2.0_r3, single_fs2.0_r4,
+          single_fs0.5_r0, single_fs0.5_r1, single_fs0.5_r2, single_fs0.5_r3, single_fs0.5_r4]
+    # name: [level, group of that level (unprefixed, as in data/meta.csv), share of its cells that are active]
+    programs:
+      branchA: [GroupA, Group1, 0.6]
+      branchB: [GroupB, Group3, 0.6]
+      substate: [GroupC, Group5, 0.6]
+      cross: [null, null, 0.3]
+    genes_per_programme: 40
+    new_genes: 250
+    rng_offset: 1000                 # numpy default_rng(rng_offset + replicate)
+    base_quantiles: [0.25, 0.9]      # base means drawn from the existing genes' means between these quantiles
+    fold_median: 3.0                 # fold change at full activity ~ LogNormal(log(fold_median), fold_sdlog)
+    fold_sdlog: 0.4
+    activity: [0.2, 1.0]             # active cells: activity ~ Uniform(low, high)
+    gamma_cv: 0.3                    # counts ~ Poisson(Gamma(mean mu, coefficient of variation gamma_cv))
+    new_gene_prefix: Prog
+    obs_columns: [GroupA, GroupB, GroupC, Batch]   # taken from data/meta.csv (unprefixed labels)
+    # scDEF: one seed, the default layer sizes and one layer of 100 factors under a root
+    scdef:
+      seed: 42
+      fits: {scDEF: null, scDEF_one_layer: [100, 1]}
+      n_rank: 200                    # genes saved per factor and readout
+    # The other methods at one level: NMF, scHPF, f-scLVM at 30 factors, PCA + Leiden at resolution 1.0, seed 42;
+    # gene selection, normalisation and the method code are the benchmark's.
+    other:
+      methods: [NMF, scHPF, fscLVM, PCA]
+      factors: 30
+      resolution: 1.0
+      seed: 42
+      fscLVM_input: scaled           # f-scLVM on the regressed and scaled input, as the real data
+      cluster_methods: [PCA]         # read as clusters (each cluster's indicator); the others as factors
+      signature_genes_saved: 200
+      threads: 3
+    # The rows of programs_scores.csv, in order: label -> (saved fit, gene list read)
+    readouts:
+      scDEF: [scDEF, genes]
+      scDEF (weights): [scDEF, genes_w]
+      scDEF (share): [scDEF, genes_share]
+      scDEF (weightshare): [scDEF, genes_ws]
+      scDEF one layer: [scDEF_one_layer, genes]
+      scDEF one layer (weights): [scDEF_one_layer, genes_w]
+      scDEF one layer (share): [scDEF_one_layer, genes_share]
+      NMF: [NMF, genes]
+      NMF (share): [NMF, genes_share]
+      scHPF: [scHPF, genes]
+      fscLVM: [fscLVM, genes]
+      fscLVM (share): [fscLVM, genes_share]
+      PCA: [PCA, genes]
+    tree_method: scDEF               # the fit whose tree parents are scored (the readouts of this fit only)
+    similarity: {"2.0": Low, "0.5": High}
+
+  # ------------------------------------------------------------------------------------------------ ablation
+  # One part of scDEF removed at a time, on the ten programme
+  # simulations and on split 0 of the coherence benchmark of two PBMC data sets. A prior is removed by pinning it at
+  # its mean 1 with shape = rate = 1e4 (BRD: brd_strength; ARD: shrinkage_shape and shrinkage_rate); without BRD the
+  # filters keep every factor's BRD (brd_min 0). `model` goes to scDEF(), `filter` to both filters of learn().
+  ablation:
+    seed: 42
+    variants:
+      full: {model: {}, filter: {}}
+      # one layer, no layer above layer 0 ([100, 1] would test a tighter hierarchy, not no hierarchy)
+      no_hierarchy: {model: {layer_sizes: [100]}, filter: {}}
+      no_brd: {model: {brd_strength: 10000.0}, filter: {brd_min: 0.0, brd_exceptional: null}}   # BRD pinned at 1: no BRD exception
+      no_ard: {model: {shrinkage_shape: 10000.0, shrinkage_rate: 10000.0}, filter: {}}
+      no_brd_ard: {model: {brd_strength: 10000.0, shrinkage_shape: 10000.0, shrinkage_rate: 10000.0},
+                   filter: {brd_min: 0.0, brd_exceptional: null}}
+      # the Poisson likelihood of the first submission in place of the negative binomial
+      poisson: {model: {likelihood: poisson}, filter: {}}
+    real:
+      datasets: [pbmcs3k, pbmcsifn]
+      split_seed: 0                  # the cell split (rules/analyses_real.smk, analysis_coherence_split)
+      # all cells, as in the paper; `train` fits on the training cells of the split. With `all`, real_coherence.csv
+      # is in-sample and not reported. Only the variants the paper shows (supp_ablation_real) are fitted.
+      cells: all
+      variants: [full, no_hierarchy, no_brd, poisson]
+      n_rank: 200                    # genes saved per programme (share readout)
+      top: 50                        # coherence of the first 50 genes on the held-out cells (coherence.TOP)
+    top_weight_genes: 50             # diag: share of a layer-0 factor's weight in its top 50 genes
+    tests:                           # ablation_tests.py
+      reference: full
+      variants: [no_hierarchy, no_brd, no_ard, no_brd_ard, poisson]
+      layer: L0                      # the PBMC coherence test reads the layer-0 programmes
+      zero_method: wilcox
+
+  # ------------------------------------------------------------------------------------------------ kappa grid
+  # hierarchy_weight multiplies the strength of the hierarchy (kappa).
+  kappa:
+    ids: [distinct_fs0.5_r0, distinct_fs0.5_r1, distinct_fs0.5_r2, distinct_fs2.0_r0, distinct_fs2.0_r1,
+          distinct_fs2.0_r2]
+    weights: [0.1, 0.3, 1.0, 3.0, 10.0]
+    seed: 42
+    batch_key: Batch
+
+  # ------------------------------------------------------------------------------------------------ hyperparameter grid
+  # One argument at a time, the others
+  # at their defaults; the default fit of a data set is shared by its grids. Ids with _dp<x> are extra simulations of
+  # four distinct batches at low similarity with splatter de_prob x (the benchmark's own is 0.2).
+  hyper:
+    seed: 42
+    batch_key: Batch
+    de_probs: [0.05, 0.2, 0.5]
+    grids:                           # name: scDEF argument, values, default, data sets (in the paper's order)
+      tau: {arg: brd_strength, values: [0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0], default: 1.0, integer: false,
+            ids: [distinct_fs2.0_r0_dp0.05, distinct_fs2.0_r1_dp0.05, distinct_fs2.0_r2_dp0.05,
+                  distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2,
+                  distinct_fs2.0_r0_dp0.5, distinct_fs2.0_r1_dp0.5, distinct_fs2.0_r2_dp0.5]}
+      mu: {arg: brd_mean, values: [0.1, 1.0, 10.0, 100.0], default: 1.0, integer: false,
+           ids: [distinct_fs2.0_r0_dp0.05, distinct_fs2.0_r1_dp0.05, distinct_fs2.0_r2_dp0.05,
+                 distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2,
+                 distinct_fs2.0_r0_dp0.5, distinct_fs2.0_r1_dp0.5, distinct_fs2.0_r2_dp0.5]}
+      # mu with the BRD prior concentrated, tau = 1e4, so that lambda is held at mu (at tau = 1 the
+      # prior is too wide for mu to matter). mu = 1 is the tau grid's 1e4 fit.
+      # mu = 0.1 is left out: the BRD filter keeps lambda >= 1, and lambda held at 0.1 would remove every factor.
+      mu_tau: {arg: brd_mean, values: [1.0, 10.0, 100.0], default: 1.0, integer: false, fixed: {brd_strength: 10000.0},
+               ids: [distinct_fs2.0_r0_dp0.05, distinct_fs2.0_r1_dp0.05, distinct_fs2.0_r2_dp0.05,
+                     distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2,
+                     distinct_fs2.0_r0_dp0.5, distinct_fs2.0_r1_dp0.5, distinct_fs2.0_r2_dp0.5]}
+      # the fractions of differentially expressed genes crossed with the scale of the effects, default tau and mu
+      # only. Scale 2.0 is the tau grid's default fits, 0.5 at de_prob 0.2 shares the default fits of the layers
+      # and factors grids, and scale 1.0 is simulated only for this grid.
+      dense: {arg: brd_strength, values: [1.0], default: 1.0, integer: false,
+              ids: [distinct_fs0.5_r0_dp0.05, distinct_fs0.5_r1_dp0.05, distinct_fs0.5_r2_dp0.05,
+                    distinct_fs0.5_r0, distinct_fs0.5_r1, distinct_fs0.5_r2,
+                    distinct_fs0.5_r0_dp0.5, distinct_fs0.5_r1_dp0.5, distinct_fs0.5_r2_dp0.5,
+                    distinct_fs1.0_r0_dp0.05, distinct_fs1.0_r1_dp0.05, distinct_fs1.0_r2_dp0.05,
+                    distinct_fs1.0_r0_dp0.2, distinct_fs1.0_r1_dp0.2, distinct_fs1.0_r2_dp0.2,
+                    distinct_fs1.0_r0_dp0.5, distinct_fs1.0_r1_dp0.5, distinct_fs1.0_r2_dp0.5]}
+      layers: {arg: n_layers, values: [3, 4, 5, 6, 7], default: 6, integer: true,
+               ids: [distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2,
+                     distinct_fs0.5_r0, distinct_fs0.5_r1, distinct_fs0.5_r2]}
+      factors: {arg: n_factors, values: [25, 50, 100, 200], default: 100, integer: true,
+                ids: [distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2,
+                      distinct_fs0.5_r0, distinct_fs0.5_r1, distinct_fs0.5_r2]}
+      # shape of the Gamma prior on the weights between layers (shape = rate). The
+      # package default is 0.1; default: null fits 0.1 again with the current workflow
+      # instead of sharing the saved default fits, which were made by the paper's earlier scripts.
+      shape: {arg: factor_shape, values: [0.01, 0.03, 0.1, 0.3, 1.0], default: null, integer: false,
+              ids: [distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2,
+                    distinct_fs0.5_r0, distinct_fs0.5_r1, distinct_fs0.5_r2]}
+
+  # ------------------------------------------------------------------------------------------------ true-depth grid
+  # The true number of levels against the number of layers asked of scDEF: hierarchies of 2 and 4
+  # nested levels (scripts/analyses_sim/simulate_depth.R) beside the benchmark's 3, four distinct batches at low
+  # similarity, three replicates; scDEF with the batch annotations at the layers grid's numbers of layers, seed 42.
+  # Depth 3 is the layers grid itself; `check` simulates it again to confirm that simulate_depth.R makes the
+  # benchmark's data set.
+  depth:
+    depths: [2, 4]
+    bases: [distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2]
+    check: distinct_fs2.0_r0
+    n_layers: [3, 4, 5, 6, 7]
+    default: 6
+    seed: 42
+    batch_key: Batch
+
+  # ------------------------------------------------------------------------------------------------ extra baselines
+  # The benchmark's NMF with scikit-learn's L1 penalty
+  # (l1_ratio 1, alpha_W = a, alpha_H "same"; a = 0 is the benchmark's NMF), and the benchmark's PCA + Leiden with the
+  # neighbour graph on the principal components after the first k. On the 30 simulated data sets (seed = replicate) and
+  # the ten programme simulations (30 factors, seed 42).
+  extra_baselines:
+    alphas: [0, 0.0001, 0.001, 0.01, 0.1]
+    drops: [5, 10]
+    l1_ratio: 1.0
+    threads: 4                       # the paper's job list (4 threads per run; programmes 3)
+    # BLAS threads of the scoring. The protocol's kNN on proportions with many identical rows (the strongest
+    # penalties leave cells with all-zero weights) breaks ties by BLAS rounding: the paper's scores are reproduced
+    # with 1 thread (also 2 or 3; 4 changes the last digits, the benchmark's 6 changes cluster counts).
+    score_threads: 1
+
+  # ------------------------------------------------------------------------------------------------ figures
+  figures:
+    dpi: {supp_readouts: 250, supp_ablation: 250, supp_extra_baselines: 250,
+          kappa_grid: 200, brd_grid: 200, structure_grid: 200, supp_prior_shape: 200}
+
+  # ------------------------------------------------------------------------------------------------ reuse
+  # Import the results of the paper's runs in place of computing them (config/local_analyses_sim.yaml on the machine
+  # that made the paper). Files are copied; saved scDEF models are linked (a relative symbolic link next to a declared
+  # token, which Snakemake does not know), so nothing is ever written into a source.
+  reuse:
+    programmes_root: null      # <id>/<label>.{npz,json}
+    programmes_scdef: false    #   the scDEF fits (GPU)
+    programmes_methods: false  #   the other methods and the sparse NMF runs (f-scLVM on the GPU)
+    ablation_sim: false        #   the ablation fits (<id>/scDEF_ablation_<variant>.{npz,json}; GPU)
+    ablation_real_root: null   # <data>_<variant>.json (GPU)
+    grids_root: null           # <id>/kappa/w<w>/ and <id>/grid/<setting>/ (GPU)
+    kappa_fits: false
+    hyper_fits: false
+    extra_root: null           # <id>/methods/<M>/
+    extra_methods: false

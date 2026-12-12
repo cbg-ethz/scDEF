@@ -115,7 +115,7 @@ def test_shared_gene_scale_shapes_are_single_row(models):
     assert m.n_gene_scale_batches == 1
     assert np.asarray(m.gene_ratio).shape == ()
     assert np.asarray(m.gene_ratio_init).shape == (1, N_GENES)
-    assert np.asarray(m.global_params[0]).shape == (2, 1, N_GENES)
+    assert np.asarray(m.global_params[0]).shape == (_gs_param_rows(m), 1, N_GENES)
     assert np.asarray(m.pmeans["gene_scale"]).shape == (1, N_GENES)
     assert np.asarray(m.pvars["gene_scale"]).shape == (1, N_GENES)
 
@@ -144,7 +144,7 @@ def test_per_batch_gene_scale_is_unchanged(models):
     assert m.n_gene_scale_batches == 2
     assert np.asarray(m.gene_ratio).shape == (2, N_GENES)
     assert np.asarray(m.gene_ratio_init).shape == (2, N_GENES)
-    assert np.asarray(m.global_params[0]).shape == (2, 2, N_GENES)
+    assert np.asarray(m.global_params[0]).shape == (_gs_param_rows(m), 2, N_GENES)
     assert np.asarray(m.pmeans["gene_scale"]).shape == (2, N_GENES)
     # The per-batch gene side selects each cell's own row.
     assert np.array_equal(
@@ -179,6 +179,11 @@ def test_gene_side_default_is_on(batched_adata):
 # --------------------------------------------------------------------------------
 
 
+def _gs_param_rows(m):
+    """Rows of the gene-scale parameters: location and scale, plus log theta under the negative binomial."""
+    return 3 if m.likelihood == "negative_binomial" else 2
+
+
 @pytest.mark.parametrize("key", ["none", "per_batch", "shared"])
 def test_global_params_layout_self_consistent(models, key):
     m = models[key]
@@ -186,7 +191,7 @@ def test_global_params_layout_self_consistent(models, key):
     assert len(m.global_params) == 2 + m.n_layers + 2
 
     gene_scale_params = np.asarray(m.global_params[0])
-    assert gene_scale_params.ndim == 3 and gene_scale_params.shape[0] == 2
+    assert gene_scale_params.ndim == 3 and gene_scale_params.shape[0] == _gs_param_rows(m)
     n_rows, n_genes = gene_scale_params.shape[1], gene_scale_params.shape[2]
     assert n_rows == m.n_gene_scale_batches
     assert n_genes == m.n_genes

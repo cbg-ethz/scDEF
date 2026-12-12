@@ -35,3 +35,11 @@ reproducibility/make_figures/out/
 
 # Exceptions to the blanket ignores above: these are real, tracked project files.
 !docs/requirements.txt
+# the reproducibility workflow's results and raw data (results can be a link to a larger disk)
+reproducibility/results
+reproducibility/raw/
+# the reproducibility workflow's machine-specific settings (paths to raw files, saved models and outputs on one machine)
+reproducibility/config/local*.yaml
+# the reproducibility workflow's figure scripts and its shipped 3k PBMC annotation
+!reproducibility/workflow/scripts/figures/
+!reproducibility/resources/pbmc3k_annotations.csv
