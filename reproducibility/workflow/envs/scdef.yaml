@@ -1,0 +1,16 @@
+# scDEF fits, data preparation, scoring, analyses and figures (Python 3.10).
+# On the machine that made the paper, packages in the user site (~/.local) shadowed several of this environment's
+# own (numpy, scipy, pandas, scanpy, scikit-learn, matplotlib), so the versions that ran do not form a set pip
+# would resolve. The environment therefore holds only Python, and envs/scdef.post-deploy.sh installs the exact
+# versions that Python imported, without dependency resolution (snakemake runs it after creating the environment).
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.10.18
+  # The trees of the paper were laid out by the machine's graphviz (Ubuntu package 2.42.2, `dot -V` 2.43.0), which
+  # this environment did not contain; conda-forge's closest build (2.42.3) cannot be installed next to Python 3.10.18.
+  # With this version the trees have the same nodes, edges and order, and some nodes are placed a few pixels
+  # differently.
+  - graphviz=14.1.2
+  - pip

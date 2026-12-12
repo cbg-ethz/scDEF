@@ -1,8 +1,8 @@
 name: CI
 
 # Runs on every push to dev/main and on pull requests into main. These are the
-# checks that gate a merge; the full 27-module test suite takes ~20 minutes and
-# is deliberately NOT run here (see the `tests` job comment).
+# checks that gate a merge; the full 39-module test suite takes ~30 minutes and
+# is deliberately NOT run here (see the `tests` job comment; nightly.yml runs it).
 on:
   push:
     branches: [dev, main]
@@ -108,7 +108,7 @@ jobs:
       # rather than letting it surface as a confusing install error.
       - name: Check the lockfile is current
         run: poetry check --lock
-      - run: poetry install --with dev,extras
+      - run: poetry install --with dev
       # Only the integration tests gate a merge. `-m "not network"` drops the
       # GSEA test, which calls Enrichr over the internet and is too flaky to
       # block merges on. The full suite runs in nightly.yml.

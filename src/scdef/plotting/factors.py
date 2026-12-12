@@ -113,8 +113,9 @@ def obs_factor_dotplot(
             c[i, factor] = average_weight
             s[i, factor] = fraction_attached
 
-    ylabels = obs
-    xlabels = model.factor_names[layer_idx]
+    # arrays, so that the clustering below can reorder them (lists raised TypeError)
+    ylabels = np.asarray(obs)
+    xlabels = np.asarray(model.factor_names[layer_idx])
 
     if cluster_rows:
         Z = ward(pdist(s))
@@ -1296,6 +1297,7 @@ def umap(
     n_legend_cols: int = 1,
     factor_subset: Optional[List[str]] = None,
     cmap: Optional[str] = None,
+    shuffle: bool = False,
     show: bool = True,
 ) -> None:
     """Plot pre-computed UMAPs for different layers.
@@ -1325,6 +1327,9 @@ def umap(
         factor_subset: subset of factors to plot
         cmap: colormap for continuous keys; by default ``scdef.plotting.FACTOR_CMAP`` for a factor name and
             ``scdef.plotting.GENE_CMAP`` for a gene
+        shuffle: draw the cells in a random order (fixed seed) instead of the order of ``adata``, so that
+            no category is drawn on top of another, for example one batch over the other when the cells
+            are sorted by batch. Continuous keys are drawn by value either way.
         show: whether to show the plot
     """
     from scdef.tools.factor import _restore_scanpy_umap_obsm, _snapshot_scanpy_umap_obsm
@@ -1343,6 +1348,8 @@ def umap(
     n_rows = len(color)
     if n_rows == 0:
         n_rows = 1
+
+    order = np.random.default_rng(0).permutation(model.adata.n_obs) if shuffle else None
 
     fig, axes = plt.subplots(n_rows, n_layers, figsize=figsize)
     axes = np.atleast_2d(axes)
@@ -1378,8 +1385,9 @@ def umap(
             ax = axes[row, col]
             legend_loc = "right margin" if is_last_col else None
             model.adata.obsm["X_umap"] = model.adata.obsm[umap_key]
+            plot_adata = model.adata if order is None else model.adata[order]
             ax = sc.pl.umap(
-                model.adata,
+                plot_adata,
                 color=[color[row]],
                 color_map=cmap or continuous_cmap(model, color[row]),
                 frameon=False,
@@ -1673,7 +1681,10 @@ def within_group_pairwise_dissimilarity(
 
     fig, ax = plt.subplots(figsize=figsize)
     if kind == "box":
-        ax.boxplot(data, labels=group_order, showfliers=showfliers)
+        try:  # matplotlib >= 3.9 names it tick_labels; 3.11 removed labels
+            ax.boxplot(data, tick_labels=group_order, showfliers=showfliers)
+        except TypeError:
+            ax.boxplot(data, labels=group_order, showfliers=showfliers)
     elif kind == "violin":
         vp = ax.violinplot(data, showmeans=True, showmedians=False)
         for body in vp["bodies"]:

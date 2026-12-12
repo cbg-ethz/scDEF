@@ -25,6 +25,18 @@ Deep exponential families for single-cell data. scDEF learns hierarchies of cell
 - [Identifying cell type hierarchies in a whole adult animal](examples/scdef-planaria.ipynb)
 - [Integration of two batches of PBMCs](examples/scdef-pbmcs-2batches.ipynb)
 - [Identifying signatures of interferon-response in PBMCs](examples/scdef-ifn.ipynb)
+- [Shared and patient-specific programs in ovarian cancer](examples/scdef-hgsoc.ipynb)
+
+## Citation
+
+If you use scDEF, please cite:
+
+> Pedro F. Ferreira, Jack Kuipers and Niko Beerenwinkel. Identifying hierarchical cell states and gene signatures
+> with deep exponential families for single-cell transcriptomics. 2026.
+
+## Licence
+
+scDEF is released under the [MIT licence](https://github.com/cbg-ethz/scDEF/blob/main/LICENSE).
 
 ## Contributors
 

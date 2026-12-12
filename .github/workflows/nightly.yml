@@ -1,8 +1,15 @@
 name: Nightly
 
-# The full test suite (27 modules, ~20 minutes). Too slow to gate pull requests,
+# The full test suite (39 modules, ~30 minutes). Too slow to gate pull requests,
 # so ci.yml runs only the integration tests and this picks up the rest once a
 # day against dev, plus on demand.
+#
+# Each test module runs in its own pytest process, so that memory is released
+# between modules. In one process the suite used more than 15 GB a third of the
+# way through on a workstation (2026-11-25), and the hosted runner has 16 GB.
+# That is the most likely reason why every night from 2026-11-08 was killed
+# part-way (exit 137 or 143, "The operation was canceled") or ran into the
+# 60-minute timeout, on commits that had passed on earlier nights.
 on:
   schedule:
     - cron: '0 3 * * *'      # 03:00 UTC daily
@@ -20,7 +27,7 @@ jobs:
   full-suite:
     name: Full test suite
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,9 +42,16 @@ jobs:
         with:
           path: data
           key: scanpy-datasets-pbmc3k
-      - run: poetry install --with dev,extras
+      - run: poetry install --with dev
       # No `-m` filter, unlike the merge check in ci.yml: this runs everything,
       # including anything marked `network` if such a test is ever added. A
       # nightly can absorb a third-party outage in a way a merge gate cannot.
       - name: Run all tests
-        run: poetry run pytest tests/ -v
+        run: |
+          status=0
+          for f in tests/test_*.py; do
+            echo "::group::$f"
+            poetry run pytest "$f" -v || status=1
+            echo "::endgroup::"
+          done
+          exit $status

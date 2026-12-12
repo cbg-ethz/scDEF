@@ -1,6 +1,6 @@
 """The messages that only report which fields of ``adata`` were written, that a cache was cleared or
 recomputed, or that the graph was rebuilt are DEBUG, not INFO, so that a fit and filter print a few
-lines at the default level (0.8.0, 2026-11-13). The convergence messages stay at INFO."""
+lines at the default level. The convergence messages stay at INFO."""
 import logging
 
 import numpy as np

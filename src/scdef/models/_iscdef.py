@@ -4,7 +4,7 @@ import jax.numpy as jnp
 import numpy as np
 import logging
 
-from typing import Any, Dict, List, Optional, Sequence, Mapping
+from typing import Any, Dict, List, Optional, Sequence, Mapping, Union
 
 
 class iscDEF(scDEF):
@@ -531,26 +531,34 @@ class iscDEF(scDEF):
         ard_min: Optional[float] = 0.001,
         clarity_min: Optional[float] = 0.5,
         n_eff_parents_max: float = 1.5,
-        brd_exceptional: Optional[float] = None,
+        brd_exceptional: Optional[Union[float, str]] = None,
         local_l0_scores: bool = False,
         batch_purity_max: Optional[float] = None,
         batch_purity_soft_max: Optional[float] = None,
+        programme_cells_max: Optional[float] = None,
         min_cells_upper: Optional[float] = 0.001,
         min_cells_lower: Optional[float] = 0.0,
         filter_up: Optional[bool] = True,
         annotate: Optional[bool] = True,
         upper_only: Optional[bool] = False,
         keep: Optional[Sequence[str]] = None,
+        fixed_layers: Optional[Sequence[int]] = None,
     ):
         """Filter factors while preserving existing marker-based factor names.
 
         This override keeps the base filtering behavior but restores names by
         subsetting the previous ``factor_names``. This avoids marker-prefix
-        relabeling across filter/refit workflows.
+        relabeling across filter/refit workflows. The arguments are those of
+        [`scDEF.filter_factors`][scdef.scDEF.filter_factors].
         """
         prev_factor_names = (
             [list(names) for names in self.factor_names]
             if hasattr(self, "factor_names")
+            else None
+        )
+        prev_factor_lists = (
+            [np.asarray(f, dtype=int) for f in self.factor_lists]
+            if hasattr(self, "factor_lists")
             else None
         )
         super().filter_factors(
@@ -562,27 +570,42 @@ class iscDEF(scDEF):
             local_l0_scores=local_l0_scores,
             batch_purity_max=batch_purity_max,
             batch_purity_soft_max=batch_purity_soft_max,
+            programme_cells_max=programme_cells_max,
             min_cells_upper=min_cells_upper,
             min_cells_lower=min_cells_lower,
             filter_up=filter_up,
             annotate=False,
             upper_only=upper_only,
             keep=keep,
+            fixed_layers=fixed_layers,
         )
 
-        if prev_factor_names is not None and len(prev_factor_names) == len(
-            self.factor_lists
+        if (
+            prev_factor_names is not None
+            and prev_factor_lists is not None
+            and len(prev_factor_names) == len(self.factor_lists)
         ):
+            # `factor_lists` holds original factor indices while the previous names are
+            # listed by position among the previously kept factors, so names are carried
+            # over through the original index. A factor that the previous filter had
+            # removed keeps the base name.
             corrected_names = []
             for idx, keep in enumerate(self.factor_lists):
                 keep = np.asarray(keep, dtype=int)
                 prev_names = prev_factor_names[idx]
-                if len(prev_names) > 0 and np.all(
-                    (keep >= 0) & (keep < len(prev_names))
-                ):
-                    corrected_names.append([prev_names[int(k)] for k in keep])
-                else:
-                    corrected_names.append(self.factor_names[idx])
+                prev_keep = prev_factor_lists[idx]
+                name_of_orig = (
+                    {int(o): prev_names[slot] for slot, o in enumerate(prev_keep)}
+                    if len(prev_names) == len(prev_keep)
+                    else {}
+                )
+                base = self.factor_names[idx]
+                corrected_names.append(
+                    [
+                        name_of_orig.get(int(k), base[slot])
+                        for slot, k in enumerate(keep)
+                    ]
+                )
             self.factor_names = corrected_names
             self._refresh_top_factor_names()
 
@@ -949,7 +972,7 @@ class iscDEF(scDEF):
         score_genes_layer: Optional[str] = None,
         score_genes_kwargs: Optional[Dict[str, Any]] = None,
         root_epochs: int = 0,
-        **kwargs,
+        **kwargs: Any,
     ):
         """Fit iscDEF, warm-starting from previous fit when available.
 
@@ -973,6 +996,21 @@ class iscDEF(scDEF):
         When ``add_root=True`` (``markers_layer > 0`` only), a width-1 root is appended
         and fitting runs in two phases: all layers except the root, then ``root_epochs``
         on the root only (default ``10`` when ``add_root`` and ``root_epochs`` is 0).
+
+        Args:
+            nmf_init: not used by iscDEF (a warning is logged if True).
+            max_cells_init: maximum number of cells to use for initialization.
+            z_init_concentration: concentration of the initial cell weights around their initial means.
+            z_init_from_score_genes: on the first fit, initialize ``z`` from ``scanpy.tl.score_genes``
+                on the typed marker sets.
+            z_init_score_temperature: temperature of the softmax over the marker scores.
+            z_init_other_mass: fraction of the initial mass on the ``other`` factors; ``None`` uses the
+                fraction of ``other`` factors in each layer.
+            z_init_other_mode: ``"inverse_union"`` or ``"uniform"`` initialization of the ``other`` factors.
+            score_genes_layer: layer of the AnnData that ``score_genes`` reads; ``None`` uses the default of ``score_genes``.
+            score_genes_kwargs: further arguments to ``scanpy.tl.score_genes``.
+            root_epochs: epochs of the second phase, which trains only the root (``add_root=True``).
+            **kwargs: passed to [`scDEF.fit`][scdef.scDEF.fit].
         """
         if nmf_init:
             self.logger.warning(

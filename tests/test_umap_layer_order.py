@@ -153,3 +153,38 @@ def test_pl_umap_restores_original_x_umap_after_plot():
     np.testing.assert_allclose(seen_umap[0], model.adata.obsm[f"X_umap_{l1_name}"])
     np.testing.assert_allclose(seen_umap[1], model.adata.obsm[f"X_umap_{l0_name}"])
     np.testing.assert_allclose(model.adata.obsm["X_umap"], original)
+
+
+def test_pl_umap_shuffle_draws_a_fixed_permutation_and_leaves_the_model():
+    import matplotlib.pyplot as plt
+
+    model = _make_model(layer_sizes=(3, 2))
+    n = model.adata.n_obs
+    l0_name = model.layer_names[0]
+    model.adata.obsm[f"X_umap_{l0_name}"] = np.column_stack(
+        [np.arange(n, dtype=float), np.zeros(n)]
+    )
+    model.adata.obs["_test"] = "x"
+    names = list(model.adata.obs_names)
+
+    seen = []
+
+    def _fake_umap(adata, **kwargs):
+        seen.append(
+            (list(adata.obs_names), np.asarray(adata.obsm["X_umap"])[:, 0].copy())
+        )
+        return kwargs.get("ax")
+
+    with patch("scanpy.pl.umap", side_effect=_fake_umap):
+        scd.pl.umap(model, color=["_test"], layers=[0], show=False)
+        scd.pl.umap(model, color=["_test"], layers=[0], shuffle=True, show=False)
+        scd.pl.umap(model, color=["_test"], layers=[0], shuffle=True, show=False)
+    plt.close("all")
+
+    assert seen[0][0] == names  # default: the order of adata
+    assert sorted(seen[1][0]) == sorted(names) and seen[1][0] != names
+    assert seen[1][0] == seen[2][0]  # fixed seed
+    # each cell keeps its own coordinates
+    pos = {c: i for i, c in enumerate(names)}
+    np.testing.assert_allclose(seen[1][1], [float(pos[c]) for c in seen[1][0]])
+    assert list(model.adata.obs_names) == names  # the model is untouched

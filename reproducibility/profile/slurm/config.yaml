@@ -1,0 +1,18 @@
+# A Slurm cluster (needs the plugin: pip install snakemake-executor-plugin-slurm).
+# Adjust the partitions and the GPU request to the cluster.
+executor: slurm
+jobs: 100
+software-deployment-method: conda
+rerun-incomplete: true
+latency-wait: 60
+default-resources:
+  runtime: 240
+  mem_mb: 16000
+  slurm_partition: normal.4h
+set-resources:
+  fit_seed:
+    runtime: 120
+    slurm_extra: "'--gpus=1'"
+  decompose:
+    runtime: 60
+    slurm_extra: "'--gpus=1'"

@@ -35,12 +35,6 @@ _FACTOR_DIAG_LABELS: dict[str, str] = {
     "batch_split_corr": "Batch split (sibling cell-score corr.)",
     "frac_dom_batch": "Dominant batch fraction",
 }
-# `batch_scale_corr` used to be plottable here. The batch gene-scale correlation
-# scorer that wrote it has been removed: correlating a factor's gene loadings
-# against the reference model's per-batch `gene_scale` is confounded whenever the
-# batch IS the condition — on the IFN data it scored the interferon-response
-# factors HIGHEST, i.e. it flagged the strongest biology as the most technical.
-
 from scdef.tools.hierarchy import effective_parents_from_clarity
 
 if TYPE_CHECKING:
@@ -693,12 +687,13 @@ def _resolve_batch_panel(
 def factor_diagnostics(
     model: "scDEF",
     brd_min: float = 1.0,
-    ard_min: float = 0.001,
+    ard_min: float = 0.0,
     clarity_min: float = 0.5,
     batch_purity_max: Optional[float] = None,
     batch_purity_soft_max: Optional[float] = None,
     n_eff_parents_max: float = 1.5,
-    brd_exceptional: Optional[float] = None,
+    brd_exceptional: Optional[Union[float, str]] = "tree_median",
+    programme_cells_max: Optional[float] = 0.001,
     figsize: tuple = (6, 4),
     ax: Optional[Axes] = None,
     annotate_factors: bool = False,
@@ -777,7 +772,16 @@ def factor_diagnostics(
             also pass.
         brd_exceptional: if set, dashed vertical line on BRD and pass rule
             allowing high-BRD factors to be kept even when effective parents
-            exceed ``n_eff_parents_max``. Default ``None`` (disabled).
+            exceed ``n_eff_parents_max``: a number, or ``"tree_median"`` (default),
+            the median BRD of the factors that fit the tree. With ``ard_min=0.0``
+            and ``programme_cells_max`` the defaults are the thresholds of the
+            second filter of [`learn`][scdef.scDEF.learn]. ``None`` disables it.
+        programme_cells_max: a factor that is the largest part of fewer than this
+            share of the cells (at least 10 cells; a value of at least 1 is a
+            number of cells) also passes the rule on effective parents, as a
+            programme that cells of several branches use in part. Default
+            ``0.001``, as in the second filter of [`learn`][scdef.scDEF.learn].
+            ``None`` disables it.
         figsize: Figure size (if ax is None)
         ax: matplotlib Axes to plot on
         annotate_factors: whether to annotate each point with its factor label
@@ -1009,7 +1013,24 @@ def factor_diagnostics(
     ard_total = np.nansum(ard_vals)
     ard_thresh = ard_min * ard_total
     tree_pass = filter_y_vals <= neffective_parents_max
+    fits_tree = tree_pass.copy()
+    if programme_cells_max is not None and "original_factor_idx" in factor_obs_l0.columns:
+        # as in get_effective_factors: cells counted at their largest normalised layer-0 weight
+        z0 = np.asarray(model.pmeans[f"{model.layer_names[0]}z"], dtype=float)
+        assign = np.argmax(z0 / np.maximum(z0.sum(1, keepdims=True), 1e-300), axis=1)
+        cell_counts = np.bincount(assign, minlength=z0.shape[1])[
+            factor_obs_l0["original_factor_idx"].to_numpy(dtype=int)
+        ]
+        prog_max = (
+            max(10.0, float(programme_cells_max) * z0.shape[0])
+            if programme_cells_max < 1.0
+            else float(programme_cells_max)
+        )
+        tree_pass = tree_pass | (cell_counts < prog_max)
     if brd_exceptional is not None:
+        brd_exceptional = model._brd_exception_threshold(
+            brd_exceptional, brd_vals, fits_tree & (brd_vals >= brd_min)
+        )
         tree_pass = tree_pass | (brd_vals >= brd_exceptional)
     pass_mask = (brd_vals >= brd_min) & (ard_vals >= ard_thresh) & tree_pass
     if batch_purity_max is not None:
@@ -1058,7 +1079,7 @@ def factor_diagnostics(
             linestyle="--",
             color=line_color,
         )
-        if brd_exceptional is not None:
+        if brd_exceptional is not None and np.isfinite(brd_exceptional):
             ax.axvline(
                 brd_exceptional,
                 linestyle="--",

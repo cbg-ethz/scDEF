@@ -189,7 +189,14 @@ def get_soft_prec_scores(model, obs_key, obs_vals, eps=1e-12):
 
 
 def get_signature_scores(model, obs_key, obs_vals, markers, top_genes=10):
-    """Get signature scores for observations and factors."""
+    """Get signature scores for observations and factors.
+
+    For each annotation value and factor, the F1 score of the factor's top ``top_genes``
+    signature genes against the value's marker genes (``score_utils.score_signature``):
+    true positives are its markers in the signature, false positives are signature genes
+    that are markers of another value but not of this one, and false negatives are its
+    markers missing from the signature. Signature genes that mark no value do not count.
+    """
     from ..tools.factor import get_stored_confident_signatures
 
     signatures_by_layer = {
@@ -209,7 +216,12 @@ def get_signature_scores(model, obs_key, obs_vals, markers, top_genes=10):
         if obs not in markers:
             continue
         markers_type = markers[obs]
-        nonmarkers_type = [m for m in markers if m not in markers_type]
+        # The marker genes of the other annotation values, less those that also mark this
+        # one: a signature gene among them is a false positive.
+        nonmarkers_type = sorted(
+            {gene for other, genes in markers.items() if other != obs for gene in genes}
+            - set(markers_type)
+        )
         for layer_idx in range(model.n_layers):
             for j, factor_name in enumerate(model.factor_names[layer_idx]):
                 signature = signatures_by_layer[layer_idx].get(factor_name, [])[

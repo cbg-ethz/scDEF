@@ -1,0 +1,11 @@
+# scib-metrics 0.5.6 and its plotting (Supplementary Figure scib) (Python 3.10).
+# On the machine that made the paper, packages in the user site (~/.local) shadowed several of this environment's
+# own (numpy, scipy, pandas, scanpy, scikit-learn, matplotlib), so the versions that ran do not form a set pip
+# would resolve. The environment therefore holds only Python, and envs/scib.post-deploy.sh installs the exact
+# versions that Python imported, without dependency resolution (snakemake runs it after creating the environment).
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.10.22
+  - pip
