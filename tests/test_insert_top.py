@@ -22,7 +22,9 @@ def _inits(psi_rows):
 
 def test_correlated_factors_get_a_common_parent_and_keep_their_own():
     sizes, z, w = _inits([[1.0, 0.9, 0.0], [0.9, 1.0, 0.1], [0.0, 0.0, 1.0]])
-    new_sizes, new_z, new_w, groups = scd.scDEF._insert_top_refit_init(None, sizes, z, w, 0.2)
+    new_sizes, new_z, new_w, groups = scd.scDEF._insert_top_refit_init(
+        None, sizes, z, w, 0.2
+    )
     assert new_sizes == [3, 3, 2, 1]
     assert groups == [[0, 1]]
     # the layers below keep their warm start
@@ -31,7 +33,9 @@ def test_correlated_factors_get_a_common_parent_and_keep_their_own():
     assert np.allclose(new_z[2][:, 0], z[1][:, 0] + z[1][:, 1])
     assert np.allclose(new_z[2][:, 1], z[1][:, 2])
     tot = z[1].sum(0)
-    assert np.allclose(new_w[2][0], [tot[0] / tot[:2].sum(), tot[1] / tot[:2].sum(), 0.0])
+    assert np.allclose(
+        new_w[2][0], [tot[0] / tot[:2].sum(), tot[1] / tot[:2].sum(), 0.0]
+    )
     assert np.allclose(new_w[2][1], [0.0, 0.0, 1.0])
     # the root's weights to a group are the sums of its weights to the members
     assert np.allclose(new_w[3], [[0.8, 0.2]])
@@ -46,7 +50,9 @@ def test_correlated_factors_get_a_common_parent_and_keep_their_own():
 )
 def test_nothing_is_inserted_without_two_groups(psi):
     sizes, z, w = _inits(psi)
-    new_sizes, new_z, new_w, groups = scd.scDEF._insert_top_refit_init(None, sizes, z, w, 0.2)
+    new_sizes, new_z, new_w, groups = scd.scDEF._insert_top_refit_init(
+        None, sizes, z, w, 0.2
+    )
     assert new_sizes == sizes and groups == []
     assert len(new_z) == 3 and len(new_w) == 3
 

@@ -33,7 +33,9 @@ from scdef.utils.jax_utils import lognormal_sample, lognormal_entropy, gamma_log
 logging.basicConfig()
 
 
-def window_converged(losses: Sequence[float], patience: int, tolerance: float) -> Tuple[bool, float]:
+def window_converged(
+    losses: Sequence[float], patience: int, tolerance: float
+) -> Tuple[bool, float]:
     """Windowed early-stopping rule (``stopping="window"`` in [`fit`][scdef.scDEF.fit]).
 
     Compares the best loss of the last ``patience`` epochs with the best loss before them, and reports convergence
@@ -216,14 +218,22 @@ class scDEF(object):
         if isinstance(nb_theta, (list, tuple, np.ndarray)):
             nb_theta = [float(x) for x in np.asarray(nb_theta, dtype=float).ravel()]
             if not nb_theta or min(nb_theta) <= 0:
-                raise ValueError(f"nb_theta per batch must be positive numbers, not {nb_theta!r}")
-        elif not (nb_theta == "auto" or (np.isscalar(nb_theta) and float(nb_theta) > 0)):
-            raise ValueError(f"nb_theta must be 'auto', a positive number or one per batch, not {nb_theta!r}")
+                raise ValueError(
+                    f"nb_theta per batch must be positive numbers, not {nb_theta!r}"
+                )
+        elif not (
+            nb_theta == "auto" or (np.isscalar(nb_theta) and float(nb_theta) > 0)
+        ):
+            raise ValueError(
+                f"nb_theta must be 'auto', a positive number or one per batch, not {nb_theta!r}"
+            )
         self.likelihood = likelihood
         self.nb_theta = nb_theta
         self.learn_nb_theta = bool(learn_nb_theta)
         if nb_dispersion not in ("batch", "gene"):
-            raise ValueError(f"nb_dispersion must be 'batch' or 'gene', not {nb_dispersion!r}")
+            raise ValueError(
+                f"nb_dispersion must be 'batch' or 'gene', not {nb_dispersion!r}"
+            )
         self.nb_dispersion = nb_dispersion
         self._nb_theta_cache = None
         self._nb_theta_gene_cache = None
@@ -1247,7 +1257,9 @@ class scDEF(object):
         init_z.insert(t + 1, z_new)
         init_w.insert(t + 1, w_new)
         if has_root:
-            init_w[t + 2] = np.stack([init_w[t + 2][:, g].sum(1) for g in groups], axis=1).astype(np.float32)
+            init_w[t + 2] = np.stack(
+                [init_w[t + 2][:, g].sum(1) for g in groups], axis=1
+            ).astype(np.float32)
         sizes.insert(t + 1, len(groups))
         return sizes, init_z, init_w, [g for g in groups if len(g) > 1]
 
@@ -1563,7 +1575,9 @@ class scDEF(object):
             th = np.asarray(self.nb_theta, dtype=float)
             n_b = int(np.asarray(self.batch_indices_onehot).shape[1])
             if th.shape != (n_b,):
-                raise ValueError(f"nb_theta has {th.size} values but the model has {n_b} batches.")
+                raise ValueError(
+                    f"nb_theta has {th.size} values but the model has {n_b} batches."
+                )
             self._nb_theta_cache = np.clip(th, 1e-2, 1e4)
             return self._nb_theta_cache
         onehot = np.asarray(self._gene_scale_onehot())
@@ -1577,17 +1591,24 @@ class scDEF(object):
             self._nb_theta_cache = np.full(n_rows, 1e4)
             self.logger.info(
                 "No gene has a mean of at least %g counts per cell: the negative binomial is set to its Poisson limit "
-                "(theta 1e4).", self.NB_THETA_MIN_MEAN,
+                "(theta 1e4).",
+                self.NB_THETA_MIN_MEAN,
             )
             return self._nb_theta_cache
         num, den, counts = self._nb_local_moments(genes)
         num, den = num.sum(1), den.sum(1)
         pooled = float(den.sum() / num.sum()) if num.sum() > 0 else 1e4
-        theta = np.array([den[r] / num[r] if (counts[r] >= 100 and num[r] > 0) else pooled for r in range(n_rows)])
+        theta = np.array(
+            [
+                den[r] / num[r] if (counts[r] >= 100 and num[r] > 0) else pooled
+                for r in range(n_rows)
+            ]
+        )
         self._nb_theta_cache = np.clip(theta, 1e-2, 1e4)
         self.logger.info(
             "Inverse dispersion of the negative binomial estimated from the data (%d abundant genes): %s",
-            genes.size, ", ".join(f"{t:.3g}" for t in self._nb_theta_cache),
+            genes.size,
+            ", ".join(f"{t:.3g}" for t in self._nb_theta_cache),
         )
         return self._nb_theta_cache
 
@@ -1596,7 +1617,8 @@ class scDEF(object):
         x) and sum(mu^2) over the cells of the row (two arrays of rows by genes), and the number of cells of each row.
         mu is the library-scaled mean of the cell's [`NB_THETA_NEIGHBOURS`][scdef.scDEF.NB_THETA_NEIGHBOURS] nearest
         neighbours in ``adata.obsm["X_pca"]`` among the cells of its row (the cell excluded); without ``X_pca``, a PCA
-        of the log-normalised counts is used. A row with fewer than three cells gets zeros."""
+        of the log-normalised counts is used. A row with fewer than three cells gets zeros.
+        """
         import scipy.sparse as sps
         from sklearn.neighbors import NearestNeighbors
 
@@ -1610,9 +1632,16 @@ class scDEF(object):
             from sklearn.decomposition import PCA
 
             logn = np.log1p(X / np.maximum(lib[:, None], 1.0) * float(np.median(lib)))
-            pca = PCA(n_components=min(50, X.shape[1] - 1, X.shape[0] - 1), random_state=self.seed).fit_transform(logn)
+            pca = PCA(
+                n_components=min(50, X.shape[1] - 1, X.shape[0] - 1),
+                random_state=self.seed,
+            ).fit_transform(logn)
         s = lib / np.median(lib)
-        row = onehot.argmax(1) if onehot.ndim == 2 and onehot.shape[1] > 1 else np.zeros(X.shape[0], dtype=int)
+        row = (
+            onehot.argmax(1)
+            if onehot.ndim == 2 and onehot.shape[1] > 1
+            else np.zeros(X.shape[0], dtype=int)
+        )
         num = np.zeros((n_rows, len(genes)))
         den = np.zeros((n_rows, len(genes)))
         for r in range(n_rows):
@@ -1620,8 +1649,15 @@ class scDEF(object):
             k = int(min(self.NB_THETA_NEIGHBOURS, len(idx) - 1))
             if k < 2:
                 continue
-            nn = NearestNeighbors(n_neighbors=k + 1).fit(pca[idx]).kneighbors(pca[idx], return_distance=False)[:, 1:]
-            A = sps.csr_matrix((np.ones(nn.size), (np.repeat(np.arange(len(idx)), k), nn.ravel())), shape=(len(idx), len(idx)))
+            nn = (
+                NearestNeighbors(n_neighbors=k + 1)
+                .fit(pca[idx])
+                .kneighbors(pca[idx], return_distance=False)[:, 1:]
+            )
+            A = sps.csr_matrix(
+                (np.ones(nn.size), (np.repeat(np.arange(len(idx)), k), nn.ravel())),
+                shape=(len(idx), len(idx)),
+            )
             Xr = X[np.ix_(idx, genes)]
             sr = s[idx]
             mu = sr[:, None] * (A @ Xr) / np.maximum(A @ sr, 1e-12)[:, None]
@@ -1649,32 +1685,45 @@ class scDEF(object):
         th_rows = self._nb_theta_rows()
         n_rows = len(th_rows)
         if self.nb_theta != "auto" or np.all(th_rows >= 1e4):
-            self._nb_theta_gene_cache = np.repeat(th_rows[:, None], self.n_genes, axis=1)
+            self._nb_theta_gene_cache = np.repeat(
+                th_rows[:, None], self.n_genes, axis=1
+            )
             return self._nb_theta_gene_cache
         num, den, counts = self._nb_local_moments(np.arange(self.n_genes))
         num_p, den_p = num.sum(0), den.sum(0)
         theta = np.empty((n_rows, self.n_genes))
         for r in range(n_rows):
             nr, dr = (num[r], den[r]) if counts[r] >= 100 else (num_p, den_p)
-            w = max(int(counts[r]) if counts[r] >= 100 else int(counts.sum()), 1) * self.NB_THETA_GENE_PRIOR_MEAN**2
+            w = (
+                max(int(counts[r]) if counts[r] >= 100 else int(counts.sum()), 1)
+                * self.NB_THETA_GENE_PRIOR_MEAN**2
+            )
             phi = (nr + w / th_rows[r]) / (dr + w)
             theta[r] = np.where(phi > 0, 1.0 / np.maximum(phi, 1e-12), 1e4)
         self._nb_theta_gene_cache = np.clip(theta, 1e-2, 1e4)
         q = np.quantile(np.log10(self._nb_theta_gene_cache), [0.1, 0.5, 0.9], axis=1)
         self.logger.info(
             "Inverse dispersion of the negative binomial estimated per gene; median (10%%-90%%) per batch: %s",
-            ", ".join(f"{10**q[1, r]:.3g} ({10**q[0, r]:.3g}-{10**q[2, r]:.3g})" for r in range(n_rows)),
+            ", ".join(
+                f"{10**q[1, r]:.3g} ({10**q[0, r]:.3g}-{10**q[2, r]:.3g})"
+                for r in range(n_rows)
+            ),
         )
         return self._nb_theta_gene_cache
 
     def _nb_theta_per_batch(self) -> bool:
         """Whether theta was given as one value per batch (experimental): used through the cell's batch
-        (``batch_indices_onehot``) rather than through the ``gene_scale`` rows, and never learned."""
+        (``batch_indices_onehot``) rather than through the ``gene_scale`` rows, and never learned.
+        """
         return isinstance(getattr(self, "nb_theta", None), (list, tuple, np.ndarray))
 
     def _nb_theta_onehot(self):
         """Cell-to-theta-row indicator: the batch when theta is given per batch, else the ``gene_scale`` row."""
-        return self.batch_indices_onehot if self._nb_theta_per_batch() else self._gene_scale_onehot()
+        return (
+            self.batch_indices_onehot
+            if self._nb_theta_per_batch()
+            else self._gene_scale_onehot()
+        )
 
     def _nb_theta_value(self) -> float:
         """The estimated or given inverse dispersion, pooled over the gene-scale rows (their mean)."""
@@ -1690,10 +1739,17 @@ class scDEF(object):
             X = np.asarray(self.X, dtype=float)
             if getattr(self, "nb_dispersion", "batch") == "gene":
                 tg = self._nb_theta_genes()
-                th = (onehot @ tg) if (onehot.ndim == 2 and onehot.shape[1] == tg.shape[0]) else np.exp(
-                    np.log(tg).mean(0))[None, :]
+                th = (
+                    (onehot @ tg)
+                    if (onehot.ndim == 2 and onehot.shape[1] == tg.shape[0])
+                    else np.exp(np.log(tg).mean(0))[None, :]
+                )
                 return (X * th / (X + th)).sum(1)
-            th = (onehot @ self._nb_theta_rows()) if onehot.ndim == 2 else np.full(lib.shape, self._nb_theta_value())
+            th = (
+                (onehot @ self._nb_theta_rows())
+                if onehot.ndim == 2
+                else np.full(lib.shape, self._nb_theta_value())
+            )
             return (X * th[:, None] / (X + th[:, None])).sum(1)
         return lib
 
@@ -1847,10 +1903,13 @@ class scDEF(object):
     def _brd_exception_threshold(self, brd_exceptional, brd, reference) -> float:
         """The BRD above which a layer-0 factor without a clear parent is kept: a number, or ``"tree_median"``,
         the median BRD of the factors that fit the tree (``reference``), so that the exception keeps factors at
-        least as gene-specific as a typical node of the tree whatever the scale of the BRD."""
+        least as gene-specific as a typical node of the tree whatever the scale of the BRD.
+        """
         if isinstance(brd_exceptional, str):
             if brd_exceptional != "tree_median":
-                raise ValueError(f"brd_exceptional must be a number or 'tree_median', not {brd_exceptional!r}")
+                raise ValueError(
+                    f"brd_exceptional must be a number or 'tree_median', not {brd_exceptional!r}"
+                )
             ref = np.asarray(brd)[np.asarray(reference, dtype=bool)]
             return float(np.nanmedian(ref)) if ref.size else np.inf
         return float(brd_exceptional)
@@ -1940,7 +1999,10 @@ class scDEF(object):
                 tree_ok = clarity >= float(clarity_min)
                 if brd_exceptional is not None:
                     tree_ok = tree_ok | (
-                        brd >= self._brd_exception_threshold(brd_exceptional, brd, valid & tree_ok & (brd >= brd_min))
+                        brd
+                        >= self._brd_exception_threshold(
+                            brd_exceptional, brd, valid & tree_ok & (brd >= brd_min)
+                        )
                     )
             elif "avg_n_eff_parents" in factor_obs_l0.columns:
                 avg_vals = factor_obs_l0["avg_n_eff_parents"].to_numpy(dtype=float)[
@@ -1962,7 +2024,10 @@ class scDEF(object):
                     tree_ok = tree_ok | (counts < prog_max)
                 if brd_exceptional is not None:
                     tree_ok = tree_ok | (
-                        brd >= self._brd_exception_threshold(brd_exceptional, brd, valid & fits_tree & (brd >= brd_min))
+                        brd
+                        >= self._brd_exception_threshold(
+                            brd_exceptional, brd, valid & fits_tree & (brd >= brd_min)
+                        )
                     )
             else:
                 clarity_vals = factor_obs_l0["clarity_score_01"].to_numpy(dtype=float)[
@@ -1974,7 +2039,10 @@ class scDEF(object):
                 tree_ok = clarity >= float(clarity_min)
                 if brd_exceptional is not None:
                     tree_ok = tree_ok | (
-                        brd >= self._brd_exception_threshold(brd_exceptional, brd, valid & tree_ok & (brd >= brd_min))
+                        brd
+                        >= self._brd_exception_threshold(
+                            brd_exceptional, brd, valid & tree_ok & (brd >= brd_min)
+                        )
                     )
 
             pass_mask = valid & (brd >= brd_min) & tree_ok & (ard >= ard_min * ard_sum)
@@ -2087,13 +2155,17 @@ class scDEF(object):
                     # one value per gene and gene-scale row
                     th_g = jnp.asarray(self._nb_theta_genes(), dtype=gs_rows[0].dtype)
                     if th_g.shape != gs_rows[0].shape:
-                        th_g = jnp.exp(jnp.mean(jnp.log(th_g), axis=0, keepdims=True)) * jnp.ones_like(gs_rows[0])
+                        th_g = jnp.exp(
+                            jnp.mean(jnp.log(th_g), axis=0, keepdims=True)
+                        ) * jnp.ones_like(gs_rows[0])
                     gs_rows = gs_rows + (jnp.log(th_g),)
                 else:
                     th_rows = jnp.asarray(self._nb_theta_rows(), dtype=gs_rows[0].dtype)
                     if th_rows.shape[0] != gs_rows[0].shape[0]:
                         th_rows = jnp.full((gs_rows[0].shape[0],), jnp.mean(th_rows))
-                    gs_rows = gs_rows + (jnp.log(th_rows)[:, None] * jnp.ones_like(gs_rows[0]),)
+                    gs_rows = gs_rows + (
+                        jnp.log(th_rows)[:, None] * jnp.ones_like(gs_rows[0]),
+                    )
             self.global_params = [jnp.array(gs_rows)]
         else:
             self.local_params = [self.local_params[0]]
@@ -2918,7 +2990,8 @@ class scDEF(object):
             log_theta = jnp.clip(
                 gene_budget_params[2]
                 if getattr(self, "nb_dispersion", "batch") == "gene"
-                else jnp.mean(gene_budget_params[2], axis=-1, keepdims=True) * jnp.ones_like(gene_budget_params[2]),
+                else jnp.mean(gene_budget_params[2], axis=-1, keepdims=True)
+                * jnp.ones_like(gene_budget_params[2]),
                 jnp.log(1e-2),
                 jnp.log(1e4),
             )
@@ -2927,7 +3000,9 @@ class scDEF(object):
             if self._nb_theta_per_batch():
                 # experimental: one fixed theta per batch through the cell's batch, with a shared gene_scale
                 th_b = jnp.asarray(self._nb_theta_rows(), dtype=log_theta.dtype)
-                theta = self.batch_indices_onehot[indices].dot(th_b)[:, None] * jnp.ones_like(log_theta[:1])
+                theta = self.batch_indices_onehot[indices].dot(th_b)[
+                    :, None
+                ] * jnp.ones_like(log_theta[:1])
             else:
                 theta = gene_batch_onehot.dot(jnp.exp(log_theta))
             x = jnp.asarray(batch)
@@ -3357,7 +3432,9 @@ class scDEF(object):
             self._nb_learn_theta = True
             self._learn_jit_cache = None
             self._learn_step_cache = None
-            self.logger.info("Learning the inverse dispersion of the negative binomial in this fit.")
+            self.logger.info(
+                "Learning the inverse dispersion of the negative binomial in this fit."
+            )
         # `hierarchical_init=None` (the default) means "use it where it applies".
         # It is the better initialization and should not have to be asked for, but
         # a hard default of True would break two ordinary calls: `fit()` on a model
@@ -3529,7 +3606,9 @@ class scDEF(object):
                     hierarchy_changed = True
                     warm_start_all_layers = True
                     has_root_now = int(layer_sizes[-1]) == 1
-                    inserted_at = n_layers_before - 1 if has_root_now else n_layers_before
+                    inserted_at = (
+                        n_layers_before - 1 if has_root_now else n_layers_before
+                    )
                     self.logger.info(
                         "Refit: inserted a layer above the groups of factors of the layer below the root whose "
                         "gene scores correlate >= %s: %s; layer sizes %s.",
@@ -3616,8 +3695,9 @@ class scDEF(object):
             if inserted_at is not None:
                 old_sizes_for_w = self._refit_old_layer_sizes_for_w(
                     old_layer_sizes,
-                    list(layer_sizes[:inserted_at]) + list(layer_sizes[inserted_at + 1:]),
-                    list(init_w[:inserted_at]) + list(init_w[inserted_at + 1:]),
+                    list(layer_sizes[:inserted_at])
+                    + list(layer_sizes[inserted_at + 1 :]),
+                    list(init_w[:inserted_at]) + list(init_w[inserted_at + 1 :]),
                     refit_old_keep,
                     n_original,
                 )
@@ -4285,7 +4365,9 @@ class scDEF(object):
             freeze_z_layers = []
         freeze_z_layers = sorted({int(i) for i in freeze_z_layers})
         if stopping not in ("consecutive", "window"):
-            raise ValueError(f"stopping must be 'consecutive' or 'window', not {stopping!r}.")
+            raise ValueError(
+                f"stopping must be 'consecutive' or 'window', not {stopping!r}."
+            )
 
         if int(n_rounds) > 1:
             total_rounds = int(n_rounds)
@@ -4591,7 +4673,9 @@ class scDEF(object):
 
                 window_stop = False
                 if stopping == "window" and total_epochs >= min_epochs:
-                    window_stop, window_gain = window_converged(all_losses, patience, tolerance)
+                    window_stop, window_gain = window_converged(
+                        all_losses, patience, tolerance
+                    )
 
                 postfix = {"Loss": current_loss}
                 if bool(entropy_anneal):

@@ -640,7 +640,11 @@ def multilevel_paga(
     for layer_idx in layers:
         layer_name = model.layer_names[layer_idx]
         counts = model.adata.obs[layer_name].value_counts()
-        empty = [str(c) for c in model.adata.obs[layer_name].cat.categories if counts.get(c, 0) == 0]
+        empty = [
+            str(c)
+            for c in model.adata.obs[layer_name].cat.categories
+            if counts.get(c, 0) == 0
+        ]
         if empty:
             raise ValueError(
                 f"Layer {layer_name} has factors that hold no cells ({', '.join(empty)}), which PAGA "

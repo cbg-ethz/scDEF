@@ -17,7 +17,9 @@ def _adata(n=120, batches=False):
 
 def test_default_likelihood_is_negative_binomial_and_poisson_is_an_option():
     adata = _adata()
-    assert scd.scDEF(adata, layer_sizes=[6, 1], seed=1).likelihood == "negative_binomial"
+    assert (
+        scd.scDEF(adata, layer_sizes=[6, 1], seed=1).likelihood == "negative_binomial"
+    )
     m = scd.scDEF(adata, layer_sizes=[6, 1], likelihood="poisson", seed=1)
     assert m.likelihood == "poisson"
     assert m.nb_theta_values() is None
@@ -59,7 +61,14 @@ def test_alpha_comes_from_the_effective_library():
 
 def test_theta_learned_per_batch_in_the_refit_when_asked():
     adata = _adata(batches=True)
-    m = scd.scDEF(adata, batch_key="batch", layer_sizes=[6, 1], nb_theta=5.0, learn_nb_theta=True, seed=1)
+    m = scd.scDEF(
+        adata,
+        batch_key="batch",
+        layer_sizes=[6, 1],
+        nb_theta=5.0,
+        learn_nb_theta=True,
+        seed=1,
+    )
     th0 = m.nb_theta_values()
     assert th0.shape == (2,)
     m.fit(n_epoch=2)
@@ -68,8 +77,20 @@ def test_theta_learned_per_batch_in_the_refit_when_asked():
     th1 = m.nb_theta_values()
     assert not np.allclose(th1, th0)
     gp = np.asarray(m.global_params[0][2])
-    np.testing.assert_allclose(gp, np.broadcast_to(gp.mean(axis=-1, keepdims=True), gp.shape), rtol=1e-4, atol=1e-5)
-    fixed = scd.scDEF(adata, batch_key="batch", layer_sizes=[6, 1], nb_theta=5.0, learn_nb_theta=False, seed=1)
+    np.testing.assert_allclose(
+        gp,
+        np.broadcast_to(gp.mean(axis=-1, keepdims=True), gp.shape),
+        rtol=1e-4,
+        atol=1e-5,
+    )
+    fixed = scd.scDEF(
+        adata,
+        batch_key="batch",
+        layer_sizes=[6, 1],
+        nb_theta=5.0,
+        learn_nb_theta=False,
+        seed=1,
+    )
     fixed.fit(n_epoch=2)
     fixed.fit(n_epoch=2)
     np.testing.assert_allclose(fixed.nb_theta_values(), 5.0, rtol=1e-5)
@@ -80,8 +101,18 @@ def test_negative_binomial_elbo_approaches_the_poisson_elbo():
 
     adata = _adata()
     po = scd.scDEF(adata, layer_sizes=[6, 1], likelihood="poisson", seed=1)
-    args = (jax.random.PRNGKey(0), po.X[:32], np.arange(32), po.local_params, None, 1.0,
-            np.zeros(po.n_layers), 0.0, 0.0, po.alpha)
+    args = (
+        jax.random.PRNGKey(0),
+        po.X[:32],
+        np.arange(32),
+        po.local_params,
+        None,
+        1.0,
+        np.zeros(po.n_layers),
+        0.0,
+        0.0,
+        po.alpha,
+    )
     e_po = float(po.elbo(*args[:4], po.global_params, *args[5:]))
     gaps = []
     for theta in (1e2, 1e3, 1e4):
@@ -101,13 +132,33 @@ def test_likelihood_survives_save_and_load_and_old_models_load_as_poisson(tmp_pa
     np.testing.assert_allclose(m2.nb_theta_values(), m.nb_theta_values(), rtol=1e-5)
     old = scd.scDEF(adata, layer_sizes=[6, 1], likelihood="poisson", seed=1)
     old.fit(n_epoch=1)
-    for attr in ("likelihood", "nb_theta", "learn_nb_theta", "_nb_theta_cache", "_nb_learn_theta"):
+    for attr in (
+        "likelihood",
+        "nb_theta",
+        "learn_nb_theta",
+        "_nb_theta_cache",
+        "_nb_learn_theta",
+    ):
         old.__dict__.pop(attr, None)
     old.save(str(tmp_path / "old"))
     o2 = scd.scDEF.load(str(tmp_path / "old"), adata=adata)
     assert o2.likelihood == "poisson"
-    assert np.isfinite(float(o2.elbo(__import__("jax").random.PRNGKey(0), o2.X[:16], np.arange(16), o2.local_params,
-                                     o2.global_params, 1.0, np.zeros(o2.n_layers), 0.0, 0.0, o2.alpha)))
+    assert np.isfinite(
+        float(
+            o2.elbo(
+                __import__("jax").random.PRNGKey(0),
+                o2.X[:16],
+                np.arange(16),
+                o2.local_params,
+                o2.global_params,
+                1.0,
+                np.zeros(o2.n_layers),
+                0.0,
+                0.0,
+                o2.alpha,
+            )
+        )
+    )
 
 
 def test_brd_exception_relative_to_the_tree():
@@ -183,29 +234,49 @@ def test_per_gene_dispersion_is_estimated_per_gene_and_shrunk_to_the_shared_valu
     m = scd.scDEF(adata, layer_sizes=[6, 1], nb_dispersion="gene", seed=1)
     th = m.nb_theta_values()
     assert th.shape == (1, adata.n_vars)
-    assert np.all((th >= 1e-2 * (1 - 1e-5)) & (th <= 1e4 * (1 + 1e-5)))  # float32 at the bounds
-    assert np.ptp(np.log(th)) > 1.0                                 # the genes differ
-    np.testing.assert_allclose(m._nb_theta_rows(), shared.nb_theta_values(), rtol=1e-6)  # same shared estimate
-    rare = np.asarray(m.X).mean(0) < 0.01                             # genes with almost no counts keep it
-    np.testing.assert_allclose(np.log(th[0, rare]), np.log(shared.nb_theta_values()[0]), atol=0.1)
+    assert np.all(
+        (th >= 1e-2 * (1 - 1e-5)) & (th <= 1e4 * (1 + 1e-5))
+    )  # float32 at the bounds
+    assert np.ptp(np.log(th)) > 1.0  # the genes differ
+    np.testing.assert_allclose(
+        m._nb_theta_rows(), shared.nb_theta_values(), rtol=1e-6
+    )  # same shared estimate
+    rare = np.asarray(m.X).mean(0) < 0.01  # genes with almost no counts keep it
+    np.testing.assert_allclose(
+        np.log(th[0, rare]), np.log(shared.nb_theta_values()[0]), atol=0.1
+    )
 
 
 def test_per_gene_dispersion_at_a_constant_equals_the_shared_one_and_is_learned_per_gene():
     import jax
 
     adata = _adata()
-    g = scd.scDEF(adata, layer_sizes=[6, 1], nb_theta=5.0, nb_dispersion="gene", learn_nb_theta=True, seed=1)
+    g = scd.scDEF(
+        adata,
+        layer_sizes=[6, 1],
+        nb_theta=5.0,
+        nb_dispersion="gene",
+        learn_nb_theta=True,
+        seed=1,
+    )
     b = scd.scDEF(adata, layer_sizes=[6, 1], nb_theta=5.0, seed=1)
     np.testing.assert_allclose(g.nb_theta_values(), 5.0, rtol=1e-5)
     args = (jax.random.PRNGKey(0), b.X[:32], np.arange(32), b.local_params)
     rest = (1.0, np.zeros(b.n_layers), 0.0, 0.0, b.alpha)
-    np.testing.assert_allclose(float(g.elbo(*args, g.global_params, *rest)), float(b.elbo(*args, b.global_params, *rest)),
-                               rtol=1e-5)
+    np.testing.assert_allclose(
+        float(g.elbo(*args, g.global_params, *rest)),
+        float(b.elbo(*args, b.global_params, *rest)),
+        rtol=1e-5,
+    )
     g.fit(n_epoch=2)
-    np.testing.assert_allclose(g.nb_theta_values(), 5.0, rtol=1e-5)    # fixed in the first fit
+    np.testing.assert_allclose(
+        g.nb_theta_values(), 5.0, rtol=1e-5
+    )  # fixed in the first fit
     g.fit(n_epoch=3)
     th = g.nb_theta_values()
-    assert th.shape == (1, adata.n_vars) and np.ptp(np.log(th)) > 1e-3  # learned gene by gene in the refit
+    assert (
+        th.shape == (1, adata.n_vars) and np.ptp(np.log(th)) > 1e-3
+    )  # learned gene by gene in the refit
 
 
 def test_per_gene_dispersion_survives_save_and_load(tmp_path):

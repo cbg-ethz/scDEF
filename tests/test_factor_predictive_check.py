@@ -65,7 +65,12 @@ def test_counts_drawn_from_the_model_pass():
 def test_scattered_counts_fail_only_their_factor():
     m = _model(scattered=True)
     t = scd.tl.factor_predictive_check(m, n_replicates=5)
-    bad = t.index[t["top_genes"].str.split().str[0].isin([f"g{i}" for i in range(BLOCK, 2 * BLOCK)])]
+    bad = t.index[
+        t["top_genes"]
+        .str.split()
+        .str[0]
+        .isin([f"g{i}" for i in range(BLOCK, 2 * BLOCK)])
+    ]
     assert len(bad) == 1
     assert not t.loc[bad[0], "passes"] and t.loc[bad[0], "ratio"] < 0.5
     assert t.drop(bad).loc[:, "passes"].all()
@@ -89,7 +94,9 @@ def test_drop_factors_prunes_childless_upper_factors():
     m = _model(layer_sizes=(2, 2, 1))
     assert len(m.factor_names[1]) == 2
     scd.tl.drop_factors(m, ["L0_1"])
-    assert list(m.factor_lists[1]) == [0]  # the parent of the removed factor has no child left
+    assert list(m.factor_lists[1]) == [
+        0
+    ]  # the parent of the removed factor has no child left
     assert len(m.factor_names[2]) == 1
 
 

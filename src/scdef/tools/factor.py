@@ -4361,7 +4361,12 @@ def factor_predictive_check(
 
     signatures = model.get_signatures_dict(top_genes=top_genes)
     gene_index = {str(g): i for i, g in enumerate(model.adata.var_names)}
-    tops = [np.array([gene_index[str(g)] for g in list(signatures[f])[:top_genes]], dtype=int) for f in names]
+    tops = [
+        np.array(
+            [gene_index[str(g)] for g in list(signatures[f])[:top_genes]], dtype=int
+        )
+        for f in names
+    ]
     genes = np.unique(np.concatenate(tops)) if len(tops) else np.array([], dtype=int)
     local = {g: i for i, g in enumerate(genes)}
     tops_local = [np.array([local[g] for g in t], dtype=int) for t in tops]
@@ -4390,11 +4395,17 @@ def factor_predictive_check(
     )
     predicted = np.zeros(len(names))
     for _ in range(int(n_replicates)):
-        z0 = _lognormal_draw(rng, np.asarray(z_params[0])[:, :n0], np.asarray(z_params[1])[:, :n0])
-        w0 = _lognormal_draw(rng, np.asarray(w_params[0])[:, genes], np.asarray(w_params[1])[:, genes])
+        z0 = _lognormal_draw(
+            rng, np.asarray(z_params[0])[:, :n0], np.asarray(z_params[1])[:, :n0]
+        )
+        w0 = _lognormal_draw(
+            rng, np.asarray(w_params[0])[:, genes], np.asarray(w_params[1])[:, genes]
+        )
         cs = _lognormal_draw(rng, cell_params[0], cell_params[1]).reshape(-1, 1)
         gs = _lognormal_draw(
-            rng, np.asarray(gene_params[0])[:, genes], np.asarray(gene_params[1])[:, genes]
+            rng,
+            np.asarray(gene_params[0])[:, genes],
+            np.asarray(gene_params[1])[:, genes],
         )
         mu = (z0 @ w0) * cs * (onehot @ gs)
         if theta is None:
@@ -4409,8 +4420,13 @@ def factor_predictive_check(
     assignments = model.adata.obs[l0].astype(str) if l0 in model.adata.obs else None
     table = pd.DataFrame(
         {
-            "n_cells": [int((assignments == f).sum()) if assignments is not None else 0 for f in names],
-            "top_genes": [" ".join(map(str, list(signatures[f])[:top_genes])) for f in names],
+            "n_cells": [
+                int((assignments == f).sum()) if assignments is not None else 0
+                for f in names
+            ],
+            "top_genes": [
+                " ".join(map(str, list(signatures[f])[:top_genes])) for f in names
+            ],
             "observed": observed,
             "predicted": predicted,
             "ratio": ratio,
@@ -4432,7 +4448,9 @@ def factor_predictive_check(
     return table
 
 
-def drop_factors(model: "scDEF", factors: Sequence[str], prune_upper: bool = True) -> None:
+def drop_factors(
+    model: "scDEF", factors: Sequence[str], prune_upper: bool = True
+) -> None:
     """Remove layer-0 factors from the model and, by default, the upper-layer factors left without children.
 
     The factors are removed from ``factor_lists`` as by the filters of [`learn`][scdef.scDEF.learn], without
@@ -4456,9 +4474,16 @@ def drop_factors(model: "scDEF", factors: Sequence[str], prune_upper: bool = Tru
         raise ValueError("Unknown layer-0 factor name(s): " + ", ".join(unknown))
     fixed = set(model._decomposition_fixed_layers())
     if 0 in fixed and drop:
-        raise ValueError("Layer 0 is held fixed by the decomposition; its factors cannot be removed.")
+        raise ValueError(
+            "Layer 0 is held fixed by the decomposition; its factors cannot be removed."
+        )
     keep0 = np.array(
-        [int(model.factor_lists[0][slot]) for slot, name in enumerate(names) if name not in drop], dtype=int
+        [
+            int(model.factor_lists[0][slot])
+            for slot, name in enumerate(names)
+            if name not in drop
+        ],
+        dtype=int,
     )
     if keep0.size == 0:
         raise ValueError("Cannot remove every layer-0 factor.")
@@ -4477,7 +4502,9 @@ def drop_factors(model: "scDEF", factors: Sequence[str], prune_upper: bool = Tru
     if "factor_obs" in model.adata.uns:
         model._sync_factor_obs_with_filter()
     model._invalidate_name_keyed_caches()
-    model.make_layercolors(layer_cpal=model.layer_cpal, lightness_mult=model.lightness_mult)
+    model.make_layercolors(
+        layer_cpal=model.layer_cpal, lightness_mult=model.lightness_mult
+    )
     model.annotate_adata()
 
 

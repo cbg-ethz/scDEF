@@ -960,7 +960,9 @@ def _add_edges_from_weights(
         ec = _edge_color_with_path(
             color, factor_name, lower_factor_name, path_edge_set, path_color
         )
-        on_path = bool(path_edge_set) and (factor_name, lower_factor_name) in path_edge_set
+        on_path = (
+            bool(path_edge_set) and (factor_name, lower_factor_name) in path_edge_set
+        )
         if edge_opacity and not on_path:
             ec = _faded_edge_color(ec, 4 * normalized_weight)
         g.edge(

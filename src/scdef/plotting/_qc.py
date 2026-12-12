@@ -1014,7 +1014,10 @@ def factor_diagnostics(
     ard_thresh = ard_min * ard_total
     tree_pass = filter_y_vals <= neffective_parents_max
     fits_tree = tree_pass.copy()
-    if programme_cells_max is not None and "original_factor_idx" in factor_obs_l0.columns:
+    if (
+        programme_cells_max is not None
+        and "original_factor_idx" in factor_obs_l0.columns
+    ):
         # as in get_effective_factors: cells counted at their largest normalised layer-0 weight
         z0 = np.asarray(model.pmeans[f"{model.layer_names[0]}z"], dtype=float)
         assign = np.argmax(z0 / np.maximum(z0.sum(1, keepdims=True), 1e-300), axis=1)
