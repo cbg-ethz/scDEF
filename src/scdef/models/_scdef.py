@@ -1552,8 +1552,8 @@ class scDEF(object):
     binomial is there to bound the information of abundant genes, and at lower counts Poisson noise dominates and the
     variance of a gene is mostly the structure the factors should explain."""
     NB_THETA_NEIGHBOURS = 15
-    """Number of nearest neighbours (in ``adata.obsm["X_pca"]``) whose mean is each cell's expected count when theta is
-    estimated."""
+    """Number of nearest neighbors (in ``adata.obsm["X_pca"]``) whose mean is the expected count of each cell when theta
+    is estimated."""
 
     def _nb_theta_rows(self) -> np.ndarray:
         """The inverse dispersion of the negative binomial for each gene-scale row (batch), estimated or given, cached.
@@ -3841,8 +3841,8 @@ class scDEF(object):
 
     MAX_STEPS_PER_EPOCH = 90
     """With ``batch_size="auto"`` (the default of training), the minibatch has 256 cells, or more for data
-    sets with more than 23,040 cells, so that an epoch has at most this many minibatches. With 256 cells per
-    minibatch, fits of 40,000 cells or more diverged (non-finite loss): the scale that the gene scales and the
+    sets with more than 23,040 cells, such that an epoch has at most this many minibatches. With 256 cells per
+    minibatch, training on 40,000 cells or more can diverge (non-finite loss): the scale that the gene scales and the
     weights share drifts with the number of noisy steps per epoch, until products of samples overflow."""
 
     LEARN_FIRST_FILTER = dict(
