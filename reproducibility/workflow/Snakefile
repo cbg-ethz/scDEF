@@ -4,7 +4,7 @@
     snakemake --profile profile/local data                   # the prepared data sets only
     snakemake --profile profile/local fits                   # every scDEF model of the real data
 
-Run from the reproducibility directory, which holds config/, profile/ and resources/.
+Run from the reproducibility directory, which contains config/, profile/ and resources/.
 """
 import os
 

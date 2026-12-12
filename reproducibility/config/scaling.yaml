@@ -2,11 +2,11 @@
 # method on nested subsets of the full colorectal data (GSE132465, all cells of the 23 patients).
 scaling:
   # nested: the first n cells of one random order; "all" is every cell. No subset of 5,000: with as few as 112 cells in
-  # a patient, the per-patient loess of the Seurat v3 gene selection fails (skmisc: near singularities), so that subset
+  # a patient, the per-patient loess of the Seurat v3 gene selection fails (skmisc: near singularities), such that subset
   # cannot be prepared as the benchmark's inputs are.
   sizes: [10000, 20000, 40000, all]
   order_seed: 0                             # numpy default_rng seed of that order
-  seed: 42                                  # scDEF's initialisation and the other methods' seed, as the benchmark
+  seed: 42                                  # scDEF's initialization and the other methods' seed, as the benchmark
   # scDEF stops by the windowed rule here only: on 40,000 cells and more the default rule keeps training on a flat loss
   # until n_epoch, so the wall time would measure the stopping rule; every other fit of the paper uses the default
   scdef_stopping: window

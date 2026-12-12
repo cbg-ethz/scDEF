@@ -1,4 +1,4 @@
-"""One initialisation of scDEF.learn() with the patient as batch annotation, timed (rule scaling_scdef), with the
+"""One initialization of scDEF.learn() with the patient as batch annotation, timed (rule scaling_scdef), with the
 stopping rule of the scaling config (``scdef_stopping``)."""
 import json
 import math

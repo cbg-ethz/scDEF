@@ -1,6 +1,6 @@
 """The windowed early-stopping rule (``stopping="window"``) stops on a loss that has flattened out even when sporadic tiny
-new minima keep resetting the default rule; it does not stop while the loss still falls; the default rule is
-unchanged."""
+new minima keep resetting the default rule; it does not stop while the loss still decreases; the default rule is
+unaffected."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -33,7 +33,7 @@ def _window_stop_epoch(losses, patience, tolerance, min_epochs=50):
 
 
 def _flat_with_sporadic_minima(n=1000, seed=0):
-    """A loss that falls fast, then flattens at about 4.62e7 while every 20 epochs a new minimum 3e-5 below the
+    """A loss that decreases fast, then flattens at about 4.62e7 while every 20 epochs a new minimum 3e-5 below the
     previous one appears (the pattern of the 40,000-cell run, whose new minima came every 15 to 25 epochs).
     """
     rng = np.random.default_rng(seed)

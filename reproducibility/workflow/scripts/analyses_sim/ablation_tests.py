@@ -1,5 +1,5 @@
-"""The paired tests of the ablation that the text cites (rule analysis_ablation_tests): Wilcoxon signed-rank on the programme gene precision of each reduced model against
-the full model's (simulations), Mann-Whitney U on the coherence of the layer-0 programmes (PBMCs)."""
+"""The paired tests of the ablation that the text cites (rule analysis_ablation_tests): Wilcoxon signed-rank on the program gene precision of each reduced model against
+the full model's (simulations), Mann-Whitney U on the coherence of the layer-0 programs (PBMCs)."""
 import os
 import sys
 

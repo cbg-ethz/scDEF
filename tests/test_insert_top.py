@@ -29,7 +29,7 @@ def test_correlated_factors_get_a_common_parent_and_keep_their_own():
     assert groups == [[0, 1]]
     # the layers below keep their warm start
     assert np.array_equal(new_z[1], z[1]) and np.array_equal(new_w[1], w[1])
-    # the inserted layer: cell weights summed over each group, W the shares of each member in its group
+    # the inserted layer: cell weights summed over each group, W the fraction of each member in its group
     assert np.allclose(new_z[2][:, 0], z[1][:, 0] + z[1][:, 1])
     assert np.allclose(new_z[2][:, 1], z[1][:, 2])
     tot = z[1].sum(0)

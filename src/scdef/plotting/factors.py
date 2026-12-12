@@ -113,7 +113,7 @@ def obs_factor_dotplot(
             c[i, factor] = average_weight
             s[i, factor] = fraction_attached
 
-    # arrays, so that the clustering below can reorder them (lists raised TypeError)
+    # arrays, such that the clustering below can reorder them (lists raised TypeError)
     ylabels = np.asarray(obs)
     xlabels = np.asarray(model.factor_names[layer_idx])
 
@@ -510,7 +510,7 @@ def obs_cell_factor_heatmap(
             splits with one merged column via
             [`factor_batch_correction`][scdef.tl.factor_batch_correction], so the program
             reads as a single column firing across *both* batch blocks instead
-            of two columns each firing in one. Merged columns are labelled
+            of two columns each firing in one. Merged columns are labeled
             ``"L0_7+L0_14"`` so the corrected split stays visible. Layer 0 only.
             ``factors`` may reference merged labels. With ``values="prob"``,
             probabilities are re-derived from the merged scores (see
@@ -958,7 +958,7 @@ def layers_continuous_obs(
 def _shorten_overlapping_titles(
     fig: Figure, title_axes: List[Axes], short_titles: List[str]
 ) -> None:
-    """Replace every panel title with its short form when two neighbouring titles overlap.
+    """Replace every panel title with its short form when two neighboring titles overlap.
 
     Panels are as wide as their number of factors, so a layer with few factors can be
     narrower than the title "Layer i".
@@ -1327,7 +1327,7 @@ def umap(
         factor_subset: subset of factors to plot
         cmap: colormap for continuous keys; by default ``scdef.plotting.FACTOR_CMAP`` for a factor name and
             ``scdef.plotting.GENE_CMAP`` for a gene
-        shuffle: draw the cells in a random order (fixed seed) instead of the order of ``adata``, so that
+        shuffle: draw the cells in a random order (fixed seed) instead of the order of ``adata``, such that
             no category is drawn on top of another, for example one batch over the other when the cells
             are sorted by batch. Continuous keys are drawn by value either way.
         show: whether to show the plot
@@ -1617,7 +1617,7 @@ def within_group_pairwise_dissimilarity(
     otherwise computes them with
     [`scdef.tl.compute_within_group_pairwise_dissimilarity`][scdef.tl.compute_within_group_pairwise_dissimilarity].
 
-    A group whose cells sit far apart in factor space is heterogeneous at that
+    A group with cells far apart in factor space is heterogeneous at that
     resolution, which is a reason to look for structure inside it at a finer layer.
 
     Args:
@@ -1625,8 +1625,8 @@ def within_group_pairwise_dissimilarity(
         layer: layer whose factor memberships represent each cell, as an index or a
             name from ``model.layer_names``.
         obs_key: ``adata.obs`` column defining the groups.
-        metric: distance between two cells' membership vectors — ``"jsd"``
-            (Jensen-Shannon, the default), ``"euclidean"``, or ``"cosine"``.
+        metric: distance between the membership vectors of two cells: ``"jsd"``
+            (Jensen-Shannon, the default), ``"euclidean"`` or ``"cosine"``.
         kind: draw each group's distribution as a box or a violin.
         showfliers: draw outlier points beyond the whiskers. Only affects ``"box"``.
         figsize: figure size in inches.

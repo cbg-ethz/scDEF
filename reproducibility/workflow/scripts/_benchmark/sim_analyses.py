@@ -1,4 +1,4 @@
-"""The simulation-side analyses of scDEF: the simulated programmes, the ablation of scDEF's parts, and the
+"""The simulation-side analyses of scDEF: the simulated programs, the ablation of scDEF's parts, and the
 hierarchy-strength (kappa) and hyperparameter grids (rules/analyses_sim.smk).
 
 Settings come from config ``analyses_sim``;
@@ -17,11 +17,11 @@ from .sim_analyses_ids import (hyper_jobs, hyper_setting, hyper_settings, parse_
                                similarity)
 
 
-# =========================================================================== programmes: data
+# =========================================================================== programs: data
 def make_programmes(a, meta, rep, cfg):
-    """The benchmark input ``a`` with the new genes of the simulated programmes.
+    """The benchmark input ``a`` with the new genes of the simulated programs.
 
-    Returns (AnnData with X = layers["counts"] = dense float32 counts, the activity matrix cells x programmes, the
+    Returns (AnnData with X = layers["counts"] = dense float32 counts, the activity matrix cells x programs, the
     truth record)."""
     import anndata as ad
     counts = a.layers["counts"]
@@ -79,10 +79,10 @@ def fit_scdef(a, seed, model_kwargs=None, filter_overrides=None, batch_key=None)
 
 
 def save_fit(m, npz_path, json_path, n_rank, extra=None):
-    """A filtered scDEF fit as the paper's programme files: the .npz holds each layer's cell
+    """A filtered scDEF fit as the paper's program files: the .npz contains each layer's cell
     weights (z_<layer>) and assignments (assign_<layer>) for the layers with at least two kept factors; the .json the
     factors of each layer, the gene rankings of every readout (genes: get_rankings with top_genes; genes_w: posterior
-    mean weights; genes_share: each factor's share of the gene scores Psi; genes_ws: Psi times share) and each
+    mean weights; genes_share: each factor's fraction of the gene scores Psi; genes_ws: Psi times that fraction) and each
     factor's tree parent."""
     from . import analyses_factors as af
     m.annotate_adata()
@@ -117,7 +117,7 @@ def save_fit(m, npz_path, json_path, n_rank, extra=None):
 
 
 def share_programmes(m, n_rank):
-    """The share-readout programmes of every layer with at least two kept factors: "<layer> <factor>" -> genes."""
+    """The programs of the `share` readout of every layer with at least two kept factors: "<layer> <factor>" -> genes."""
     from . import analyses_factors as af
     var = np.asarray(m.adata.var_names).astype(str)
     progs = {}
@@ -135,7 +135,7 @@ def ablation_diag(m, a, variant, spec, minutes, top):
     """The record of an ablation fit: kept layer sizes, the posterior BRD and ARD of the kept layer-0
     factors, final loss, the log-likelihood per count of the fitted cells at the posterior means (every factor of the
     final fit) under the model's own likelihood (the negative binomial at its inverse dispersion, or the Poisson),
-    and the share of each kept layer-0 factor's weight in its top genes."""
+    and the fraction of each kept layer-0 factor's weight in its top genes."""
     import jax
     from scipy.special import gammaln
     keep0 = np.asarray(m.factor_lists[0], dtype=int)
@@ -165,15 +165,15 @@ def ablation_diag(m, a, variant, spec, minutes, top):
                 model_kwargs=spec["model"], filter_overrides=spec["filter"])
 
 
-# =========================================================================== programmes: technical factors
+# =========================================================================== programs: technical factors
 UNMATCHED_MAX_CELLS = 10   # a layer-0 factor that is the largest factor of fewer cells
-UNMATCHED_MAX_R = 0.3      # and whose gene scores correlate below this with every simulated group and programme
+UNMATCHED_MAX_R = 0.3      # and whose gene scores correlate below this with every simulated group and program
 MATCH_MIN_OVERLAP = 0.25   # matched_layer0: the overlap coefficient of a factor's first genes with a simulated set
 
 
 def simulated_gene_sets(truth, defacs):
-    """[(name, genes)] of a programme simulation: the up-regulated genes (DE factor above 1) of every group at every
-    level ("<level>:<group>"), and the genes of every programme."""
+    """[(name, genes)] of a program simulation: the up-regulated genes (DE factor above 1) of every group at every
+    level ("<level>:<group>"), and the genes of every program."""
     de = pd.read_csv(defacs)
     out = [(f"{lvl}:{g}", set(d.loc[d["de_factor"] > 1, "gene"].astype(str))) for (lvl, g), d in
            de.groupby(["level", "group"])]
@@ -182,8 +182,8 @@ def simulated_gene_sets(truth, defacs):
 
 def matched_layer0(json_path, truth, defacs, ng):
     """{layer-0 factor: (best overlap coefficient, simulated set)} of a saved fit (save_fit): the overlap coefficient
-    |A & B| / min(|A|, |B|) between the factor's first ``ng`` genes by share of the gene scores (genes_share) and each
-    simulated gene set (simulated_gene_sets). A factor matches a simulated group or programme if the best is at least
+    |A & B| / min(|A|, |B|) between the factor's first ``ng`` genes by fraction of the gene scores (genes_share) and each
+    simulated gene set (simulated_gene_sets). A factor matches a simulated group or program if the best is at least
     MATCH_MIN_OVERLAP. The ranking stands in for the
     gene scores, which the ablation fits did not save: on the ten full models saved whole (rule
     analysis_programme_edges_fit) the rule agrees with the correlation rule of drop_unmatched_layer0 (r of at least
@@ -201,11 +201,11 @@ def drop_unmatched_layer0(m, truth, defacs):
     """Mark as technical, and remove from the model, the layer-0 factors that match nothing simulated
     (scd.tl.set_technical_factors and scd.tl.drop_technical): the largest factor of fewer than UNMATCHED_MAX_CELLS cells whose gene scores (Psi) correlate below
     UNMATCHED_MAX_R with the simulated gene scores of every group, at every level (the log Splatter DE factors of the
-    genes the group itself up-regulates, 0 elsewhere), and of every programme (its log fold changes on its genes).
+    genes the group itself up-regulates, 0 elsewhere), and of every program (its log fold changes on its genes).
     They absorb the excess variance of Splatter's lowly expressed genes. The factors are renamed afterwards (set_factor_names). Used for the
     one model of Supplementary Figure sims_programme_example only.
 
-    ``truth``: the programme truth record (dict); ``defacs``: path of the data set's defacs.csv.
+    ``truth``: the program truth record (dict); ``defacs``: path of the data set's defacs.csv.
     Returns ({name before removal: dict(best_r, cells)} of the removed factors, {name before: name after} of the kept
     factors of every layer)."""
     import scdef as scd
@@ -234,7 +234,7 @@ def drop_unmatched_layer0(m, truth, defacs):
     return out, {before[k]: v for k, v in after.items() if k in before}
 
 
-# =========================================================================== programmes: scoring
+# =========================================================================== programs: scoring
 def components(npz_path, json_path, key):
     """[(label, layer, genes, cell scores)] of a saved scDEF fit: every factor of every
     saved layer, its genes by the readout `key` (genes, genes_w, genes_share, genes_ws) and its cell weights.
@@ -248,7 +248,7 @@ def components(npz_path, json_path, key):
 
 
 def method_components(npz_path, json_path, clusters, key="genes"):
-    """[(label, "", genes, cell scores)] of another method's programme run: clusters
+    """[(label, "", genes, cell scores)] of another method's program run: clusters
     (PCA + Leiden: each cluster's indicator) or factors (the latent column of each factor), with the genes of the
     readout `key` (genes, or genes_share for the factor models). Returns [] when the run lacks the readout."""
     meta = json.load(open(json_path))
@@ -272,7 +272,7 @@ NONNEG_FACTOR_FITS = ("scDEF", "NMF", "scHPF")   # fits whose cell scores are no
 
 
 def _normalised(comps):
-    """The cell scores as each cell's share of its weights over the components of the same layer (rows summing to
+    """The cell scores normalized per cell over the components of the same layer (rows summing to
     1), as for the cell-type metrics of the non-negative factor models."""
     by_layer = {}
     for i, (_, layer, _, s) in enumerate(comps):
@@ -288,7 +288,7 @@ def _normalised(comps):
 
 def read_components(files, readout, clusters):
     """The components of one row of programs_scores.csv: files = {fit: (npz, json)}; readout = (fit, gene key). The
-    cell scores of the non-negative factor models are normalised per cell."""
+    cell scores of the non-negative factor models are normalized per cell."""
     fit, key = readout
     npz, js = files[fit]
     if fit.startswith("scDEF"):
@@ -301,7 +301,7 @@ def read_components(files, readout, clusters):
 
 
 def _tree_fields(obs, lvl, grp, lab, parents, assign):
-    """Where a matched factor's tree parent sits: its cells in the programme's scope, the scope's
+    """The placement of a matched factor's tree parent: its cells in the program's scope, the scope's
     cells under it, and its cells in the top branch (GroupA) containing the scope."""
     scope = obs[lvl].astype(str).to_numpy() == grp
     par = parents[lab]
@@ -315,21 +315,21 @@ def _tree_fields(obs, lvl, grp, lab, parents, assign):
 
 
 SPREAD_MIN_RATIO = 0.5    # Not in config/analyses_sim.yaml: the
-                          # programmes config is a parameter of the rules that make the data sets and fit the models,
+                          # programs config is a parameter of the rules that make the data sets and fit the models,
                           # so a new key there reruns all of them.
 
 
 def groups_spanned(scores, groups, min_ratio=SPREAD_MIN_RATIO):
     """The number of finest groups whose mean (non-negative) cell score is at least ``min_ratio`` times that of the
-    group with the largest mean. Factor weights are never exactly zero, so a share of the total weight does not
-    separate a program of one group from a shared one (every factor held at least 5% of its weight in every group)."""
+    group with the largest mean. Factor weights are never exactly zero, so a fraction of the total weight does not
+    separate a program of one group from a shared one (every factor has at least 5% of its weight in every group)."""
     m = pd.Series(np.clip(np.asarray(scores, dtype=float), 0, None)).groupby(np.asarray(groups)).mean()
     return int((m >= min_ratio * m.max()).sum()) if m.max() > 0 else 0
 
 
 def programme_rows(ds, obs, truth, act, files, cfg):
-    """The rows of programs_scores.csv of one data set: per readout and programme, the precision
-    of the top genes of the component that best recovers the programme's genes, the Spearman correlation of that
+    """The rows of programs_scores.csv of one data set: per readout and program, the precision
+    of the top genes of the component that best recovers the program's genes, the Spearman correlation of that
     component's cell scores with the true activity (and the best over components), and for the tree fit the tree
     parent of the matched factor."""
     from scipy.stats import spearmanr
@@ -388,10 +388,10 @@ def extra_programme_rows(ds, truth, files, methods, cfg):
 
 # =========================================================================== ablation: scoring
 def ablation_sim_rows(ds, obs, truth, variant, npz_path, json_path, cfg, defacs=None):
-    """The rows of one ablation fit on one programme simulation: the fit (layers, layer-0 factors,
-    sizes, log-likelihood, top-50 weight share, best ARI of any layer with each true level and, given ``defacs``, the
-    layer-0 factors that match a simulated group or programme and those that match nothing, matched_layer0) and, per
-    programme, the share-readout gene precision, the layer and the matched factor's parent's cells in the scope's top
+    """The rows of one ablation fit on one program simulation: the fit (layers, layer-0 factors,
+    sizes, log-likelihood, top-50 weight fraction, best ARI of any layer with each true level and, given ``defacs``, the
+    layer-0 factors that match a simulated group or program and those that match nothing, matched_layer0) and, per
+    program, the gene precision of the `share` readout, the layer and the matched factor's parent's cells in the scope's top
     branch."""
     from sklearn.metrics import adjusted_rand_score
     ng = int(cfg["genes_per_programme"])
@@ -430,7 +430,7 @@ def ablation_sim_rows(ds, obs, truth, variant, npz_path, json_path, cfg, defacs=
 
 
 def spectra_coherence(D, gene_index, genes, top):
-    """Spectra's coherence of a programme's first `top` genes on held-out cells:
+    """Spectra's coherence of a program's first `top` genes on held-out cells:
     the mean over gene pairs of log(p_gh + 0.01) - log(p_g + 0.01) - log(p_h + 0.01)."""
     N = D.shape[0]
     idx = [gene_index[g] for g in genes if g in gene_index][:top]
@@ -454,9 +454,9 @@ def ablation_real_rows(data, variant, res, D, gene_index, top):
 
 
 def ablation_tests(sim_programmes, real_coherence, cfg_tests, n_programmes):
-    """The paired tests the text cites (ablation_tests.py): simulations, each reduced model's programme gene precision
+    """The paired tests the text cites (ablation_tests.py): simulations, each reduced model's program gene precision
     paired with the full model's, better / equal / worse and the two-sided Wilcoxon signed-rank test (zero_method
-    wilcox); PBMCs, the coherence of the layer-0 programmes against the full model's, two-sided Mann-Whitney U."""
+    wilcox); PBMCs, the coherence of the layer-0 programs against the full model's, two-sided Mann-Whitney U."""
     from scipy import stats
     ref = cfg_tests["reference"]
     wide = sim_programmes.pivot_table(index=["id", "program"], columns="variant", values="gene_precision",
@@ -501,7 +501,7 @@ def kappa_rows(m, inp_obs, groups, base, hierarchy_obs, scfg, truth=None):
     """The scores of one fit of the kappa grid: per layer but the root, the ARI of its assignments to each true level and to the
     batches; at layer 0 under the protocol, cell-type ARI and ASW, batch ASW and ARI, and the groups kept. With the
     simulation's truth, also the AUPRC of the marker scores at the best-ARI layer of each true level, as in
-    ``hyper_records`` (rows ``Signature AUPRC to <level>`` and ``Level recovery to <level>``, at that layer, so that the kappa grid shows the rows of the other grids)."""
+    ``hyper_records`` (rows ``Signature AUPRC to <level>`` and ``Level recovery to <level>``, at that layer, such that the kappa grid shows the rows of the other grids)."""
     from sklearn.metrics import adjusted_rand_score
     from . import evaluation as E
     rows = []

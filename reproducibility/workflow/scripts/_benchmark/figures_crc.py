@@ -1,7 +1,7 @@
 """The colorectal case study: 1,000 cells from each of 23 patients, the scDEF model with the patients as batch
 annotations, its decomposition with layer 2 fixed, and the other methods of the real-data benchmark.
 
-Tumour cells are those annotated with a consensus molecular subtype; the shared cell types are the T, B, myeloid and
+Tumor cells are those annotated with a consensus molecular subtype; the shared cell types are the T, B, myeloid and
 stromal cells. The group of a cell at a layer of scDEF is the factor it is assigned to (the model's obs columns).
 """
 import json
@@ -35,7 +35,7 @@ def tumour_mask(obs, tumour_types):
 
 
 def shared_type(obs, shared_types):
-    """The short name of each cell's shared cell type ({coarse type: short name}), None for the other cells."""
+    """The short name of the shared cell type of each cell ({coarse type: short name}), None for the other cells."""
     return np.array([shared_types.get(c) for c in obs[COARSE_TYPE].astype(str)], dtype=object)
 
 
@@ -44,7 +44,7 @@ def patients(obs):
 
 
 def patient_colors(names):
-    """One colour per patient: tab20, then five of tab20b."""
+    """One color per patient: tab20, then five of tab20b."""
     import matplotlib
     import matplotlib.pyplot as plt
     cols = list(plt.get_cmap("tab20").colors) + [plt.get_cmap("tab20b").colors[i] for i in (0, 4, 8, 12, 16)]
@@ -61,7 +61,7 @@ def purity(groups, labels):
 
 
 def patient_ari(clusters, patient, tumour, cell_type, types):
-    """The adjusted Rand index between clusters and patients within the tumour cells, and within each shared cell
+    """The adjusted Rand index between clusters and patients within the tumor cells, and within each shared cell
     type (``types``, in order) with its mean."""
     c = np.asarray(clusters).astype(str)
     by_type = {t: float(adjusted_rand_score(patient[cell_type == t], c[cell_type == t])) for t in types}
@@ -104,7 +104,7 @@ def tree_parent(m, k):
 
 
 def tumour_branch(m, tumour):
-    """{layer: factors} of the branch under the L2 factor of most tumour cells, layers 2, 1 and 0."""
+    """{layer: factors} of the branch under the L2 factor of most tumor cells, layers 2, 1 and 0."""
     l2 = str(pd.Series(layer_groups(m, 2)[tumour]).value_counts().index[0])
     par1, par2 = tree_parent(m, 1), tree_parent(m, 2)
     b1 = [f for f in m.factor_names[1] if par2.get(f) == l2]

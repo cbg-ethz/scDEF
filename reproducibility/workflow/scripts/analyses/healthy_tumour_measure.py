@@ -1,9 +1,9 @@
-"""Measures of healthy and tumour colon epithelium integrated across patients:
+"""Measures of healthy and tumor colon epithelium integrated across patients:
 
-(1) share of the genes differentially expressed between tumour and normal (Wilcoxon on log-normalised counts, BH
+(1) fraction of the genes differentially expressed between tumor and normal (Wilcoxon on log-normalized counts, BH
     q < q and |log2FC| > log2fc, pooled);
-(3) per scDEF layer, the factor whose normalised cell weight has the largest AUC for tumour against normal, and that AUC;
-(4) for that factor, the number of genes carrying half of its gene weight (Psi of the layer).
+(3) per scDEF layer, the factor whose normalized cell weight has the largest AUC for tumor against normal, and that AUC;
+(4) for that factor, the number of genes that make up half of its gene weight (Psi of the layer).
 """
 import os
 import sys
@@ -48,7 +48,7 @@ for i, ln in enumerate(m.layer_names):
     keep = np.asarray(m.factor_lists[i], dtype=int)
     z = np.asarray(m.pmeans[f"{ln}z"])[:, keep]
     z = z / np.maximum(z.sum(1, keepdims=True), 1e-12)
-    # a layer with one factor has a constant normalised weight: AUC undefined (reported as NaN)
+    # a layer with one factor has a constant normalized weight: AUC undefined (reported as NaN)
     aucs = np.array([roc_auc_score(y, z[:, k]) if z.shape[1] > 1 else np.nan for k in range(z.shape[1])])
     P = af.psi(m, i)
     names = list(m.factor_names[i])

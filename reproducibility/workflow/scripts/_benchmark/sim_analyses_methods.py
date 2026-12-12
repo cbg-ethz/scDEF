@@ -1,9 +1,9 @@
 """The other methods of the simulation-side analyses, run in the environment of the other methods (no scDEF): the
-programme runs at one level, and the two extra baselines.
+program runs at one level, and the two extra baselines.
 
 - NMF_sparse_<a>: the benchmark's NMF (same input, K sweep, K choice, signatures, levels) with scikit-learn's L1
   penalty: l1_ratio = 1, alpha_W = a, alpha_H = "same" (a = 0 is the benchmark's NMF).
-- PCA_drop<k>: the benchmark's PCA + Leiden + Wilcoxon with the neighbour graph built on the principal components
+- PCA_drop<k>: the benchmark's PCA + Leiden + Wilcoxon with the neighbor graph built on the principal components
   after the first k; the latent space saved (and scored) is those components.
 
 The method code is the benchmark's (``_benchmark.methods``), except ``nmf_level_penalised``: ``methods.nmf_level`` takes no
@@ -72,7 +72,7 @@ def nmf_level_penalised(a, resolution, k_extra, min_own, random_state, **nmf_kwa
 
 
 def pca_drop_level(a, resolution, k):
-    """PCA, the neighbour graph on the components after the first k, Leiden, Wilcoxon on X, recomputed at every resolution."""
+    """PCA, the neighbor graph on the components after the first k, Leiden, Wilcoxon on X, recomputed at every resolution."""
     import scanpy as sc
     sc.tl.pca(a)
     a.obsm["X_pca_drop"] = np.asarray(a.obsm["X_pca"])[:, k:]
@@ -84,7 +84,7 @@ def pca_drop_level(a, resolution, k):
 
 
 def sparsity(outs):
-    """Per level of a sparse NMF run: K, the shares of zero cell weights (W) and gene weights (H), and the factors
+    """Per level of a sparse NMF run: K, the fractions of zero cell weights (W) and gene weights (H), and the factors
     whose weights are all zero."""
     out = []
     for i, W in enumerate(outs["latents"]):
@@ -116,7 +116,7 @@ def run_extra(method, a, seed, mcfg, xcfg, info):
 
 
 def run_programme_method(method, a, mcfg, pcfg, xcfg):
-    """One method at one level on a programme simulation:
+    """One method at one level on a program simulation:
     NMF, scHPF, f-scLVM and sparse NMF at `factors`, PCA + Leiden at `resolution`. Returns the outputs."""
     seed, k, res = int(pcfg["seed"]), int(pcfg["factors"]), float(pcfg["resolution"])
     if method == "PCA":

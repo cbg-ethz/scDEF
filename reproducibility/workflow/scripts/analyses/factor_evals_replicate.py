@@ -1,4 +1,4 @@
-"""Replication readout of the programmes (Spectra, Kunes et al. 2024, Figs 4c, 6c): in the 3k, two-donor and interferon PBMCs, does each programme (its top genes
+"""Replication readout of the programs (Spectra, Kunes et al. 2024, Figs 4c, 6c): in the 3k, two-donor and interferon PBMCs, does each program (its top genes
 among the genes the two data sets share) have a counterpart in another data set (overlap coefficient), and, for scDEF,
 do matched layer-0 factors have matched parents."""
 import os

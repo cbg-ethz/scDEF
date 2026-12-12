@@ -161,7 +161,7 @@ def _spearman_matrix(A: np.ndarray, B: np.ndarray) -> np.ndarray:
     Bn = np.linalg.norm(Bc, axis=0, keepdims=True)
     flat_rows = (An == 0.0).ravel()
     flat_cols = (Bn == 0.0).ravel()
-    # Normalise before the product rather than after, so no intermediate is
+    # Normalize before the product rather than after, so no intermediate is
     # large. `over` is muted because the BLAS matmul path can raise spurious
     # floating-point flags under errstate.
     with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
@@ -359,7 +359,7 @@ def get_factor_batch_gene_scale_affinity(
     ``batch_split_*`` columns of [`factor_diagnostics`][scdef.tl.factor_diagnostics]. Those ask *which
     cells* score on a factor and how they are distributed over batches. This one
     never looks
-    at a cell: it asks whether the factor's *gene programme* is the one the
+    at a cell: it asks whether the factor's *gene program* is the one the
     reference fit's per-batch term absorbed. A factor can be perfectly mixed
     across batches at the cell level and still be built out of exactly those
     genes, and vice versa.
@@ -381,11 +381,11 @@ def get_factor_batch_gene_scale_affinity(
        * **pbmcs2b (``batch_key='Experiment'``, two runs of one donor)** — the
          same term captured platelet/ambient genes, lncRNA and a
          dissociation/immediate-early block, so the top-scoring factor is a
-         stress-response factor — an **artefact** to remove.
+         stress-response factor — an **artifact** to remove.
 
        Identical statistic, opposite verdicts. Read the score as "how strongly
-       this factor matches the gene programme the reference fit's per-batch
-       scale absorbed" — a pointer to the batch-associated programme. Inspect
+       this factor matches the gene program the reference fit's per-batch
+       scale absorbed" — a pointer to the batch-associated program. Inspect
        the flagged factor's genes (``model.adata.uns['L0_signatures']``,
        [`get_confident_signatures`][scdef.tl.get_confident_signatures]) and decide from the experimental
        design. A high score on a condition-like batch key is expected and is
@@ -395,7 +395,7 @@ def get_factor_batch_gene_scale_affinity(
         model: the **decomposed** scDEF model (after
             [`decompose_batch_effects`][scdef.scDEF.decompose_batch_effects]) whose layer-0 factors are
             scored. Its ``pmeans['L0W']`` is full width; only the factors in
-            ``model.factor_lists[0]`` are scored, and they are labelled with
+            ``model.factor_lists[0]`` are scored, and they are labeled with
             ``model.factor_names[0]``.
         reference: where the per-batch ``gene_scale`` contrast comes from. One
             of

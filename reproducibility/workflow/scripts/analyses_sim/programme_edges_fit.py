@@ -1,7 +1,7 @@
-"""scDEF with the default layers on one programme simulation, saved as a full model so that its edges (W) can be read
+"""scDEF with the default layers on one program simulation, saved as a full model such that its edges (W) can be read
 (rule analysis_programme_edges_fit; GPU; Supplementary Figure sims_programme_example). The same call as
-analysis_programmes_scdef, whose programme files keep only the cell weights and the tree parents; GPU refits are not
-exactly reproducible, so this model is used for that figure only and its programmes are matched again."""
+analysis_programmes_scdef, whose program files keep only the cell weights and the tree parents; GPU refits are not
+exactly reproducible, so this model is used for that figure only and its programs are matched again."""
 import json
 import os
 import sys

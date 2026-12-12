@@ -1,9 +1,9 @@
-"""Shared and batch-specific groups from the nearest neighbours of each method's representation, on the data sets with
+"""Shared and batch-specific groups from the nearest neighbors of each method's representation, on the data sets with
 four distinct batches (rules bench_sim_batch_knn and analysis_extra_batch_knn; evaluation.knn_batch_groups): the
 representation is the one the scoring clusters (evaluation.protocol_representation: the proportions of the cell
 weights for the proportion methods, the embedding otherwise; the layer-0 cell weights for scDEF). nSBM has no
 representation of its own and is not scored. The columns shared and specific are the standard scib-metrics scores of
-evaluation.scib_batch_groups (BRAS, isolated labels); the nearest-neighbour measures of evaluation.knn_batch_groups are
+evaluation.scib_batch_groups (BRAS, isolated labels); the nearest-neighbor measures of evaluation.knn_batch_groups are
 kept as knn_shared and knn_specific."""
 import json
 import os

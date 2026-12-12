@@ -1,7 +1,7 @@
 """`cell_alpha_by_batch`: the prior strength of a cell relative to the median library size of its batch.
 
 By default `cell_alpha_factor` is the library size of a cell over the median of all cells, so a batch sequenced to
-half the depth gets a looser cell-weight prior than the other. With the option each batch is normalised by its own
+half the depth gets a looser cell-weight prior than the other. With the option each batch is normalized by its own
 median; with a single batch the two are identical.
 """
 import numpy as np
@@ -42,7 +42,7 @@ def test_each_batch_is_normalised_by_its_own_median():
         cell_alpha_by_batch=True,
     )
     b = a.obs["batch"].to_numpy()
-    # default: the shallow batch sits below the global median
+    # default: the shallow batch is below the global median
     assert np.median(_factor(off)[b == "B"]) < 0.8
     # option: each batch has median 1
     for k in ("A", "B"):

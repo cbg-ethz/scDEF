@@ -21,7 +21,7 @@ from test_obs_cell_factor_heatmap import _make_plot_model
 
 
 class _GeneModel:
-    """Two layers; gene g1 is a small share of every factor but used almost only by f1."""
+    """Two layers; gene g1 is a small fraction of every factor but used almost only by f1."""
 
     def __init__(self):
         self.adata = AnnData(np.zeros((2, 3), dtype=np.float32))

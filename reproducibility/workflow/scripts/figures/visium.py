@@ -1,8 +1,8 @@
 """Figure 8 (fig7_visium): the scDEF hierarchy of a Visium breast cancer section as a network of gene signatures,
-with each factor's spatial autocorrelation and the neighbourhood enrichment between layer-0 factors, and the spatial
+with each factor's spatial autocorrelation and the neighborhood enrichment between layer-0 factors, and the spatial
 maps of one layer.
 
-Moran's I and the neighbourhood enrichment are computed as squidpy defines them (nearest spots, row-normalised weights;
+Moran's I and the neighborhood enrichment are computed as squidpy defines them (nearest spots, row-normalized weights;
 z-scores against label permutations). The regions of interest of the original study (placed by the marker gene it
 mapped for each, read from the full count matrix) are computed for the numbers only. Also writes the network on its own
 and the spatial maps of every factor of some layers (not in the paper).
@@ -45,7 +45,7 @@ def load():
 
 
 def spot_graph(xy, k):
-    """Symmetric adjacency of each spot with its k nearest spots (the Visium hexagonal neighbours)."""
+    """Symmetric adjacency of each spot with its k nearest spots (the Visium hexagonal neighbors)."""
     idx = NearestNeighbors(n_neighbors=k + 1).fit(xy).kneighbors(xy, return_distance=False)[:, 1:]
     rows = np.repeat(np.arange(len(xy)), k)
     A = sparse.coo_matrix((np.ones(rows.size), (rows, idx.ravel())), shape=(len(xy), len(xy))).tocsr()
@@ -53,7 +53,7 @@ def spot_graph(xy, k):
 
 
 def morans_i(A, x):
-    """Moran's I with row-normalised weights."""
+    """Moran's I with row-normalized weights."""
     W = sparse.diags(1.0 / np.asarray(A.sum(1)).ravel()) @ A
     z = x - x.mean()
     return float(len(x) / W.sum() * (z @ (W @ z)) / (z @ z))
@@ -70,7 +70,7 @@ def factor_morans_i(m, A):
 
 
 def nhood_enrichment(A, labels, n_perms, seed=0):
-    """z-score of the number of neighbouring spot pairs between each two labels, against permuted labels."""
+    """z-score of the number of neighboring spot pairs between each two labels, against permuted labels."""
     cats = sorted(set(labels), key=lambda s: int(s.split("_")[-1]))
     code = pd.Categorical(labels, categories=cats).codes
     r, c = sparse.triu(A, k=1).nonzero()
@@ -90,7 +90,7 @@ def nhood_enrichment(A, labels, n_perms, seed=0):
 def pair_shares(z):
     """The edge value of each pair of layer-0 factors, the same in both orders: each factor's z-scores with the other
     factors (its own, on the diagonal, left out) shifted to a minimum of zero and divided by their sum, and the two
-    shares of a pair averaged, so that an edge does not depend on the factor numbering."""
+    fractions of a pair averaged, such that an edge does not depend on the factor numbering."""
     Z = np.asarray(z.to_numpy(), dtype=float)
     S = np.where(np.eye(len(Z), dtype=bool), np.nan, Z)
     S = S - np.nanmin(S, axis=1, keepdims=True)
@@ -99,7 +99,7 @@ def pair_shares(z):
 
 
 # Moran's I: darker for higher autocorrelation: the observed range, 0.5 to 1, over
-# the light half of Purples, so that the black node labels stay readable; no z-score, since Moran's I has an absolute
+# the light half of Purples, such that the black node labels stay readable; no z-score, since Moran's I has an absolute
 # scale (0, no autocorrelation)
 MORAN_CMAP = "Purples_light_half"
 MORAN_RANGE = (0.5, 1.0)
@@ -109,14 +109,14 @@ if MORAN_CMAP not in matplotlib.colormaps:
 
 
 def moran_fill(moran):
-    """Moran's I rescaled from MORAN_RANGE to 0-1, the values make_graph passes to the colour map."""
+    """Moran's I rescaled from MORAN_RANGE to 0-1, the values make_graph passes to the color map."""
     lo, hi = MORAN_RANGE
     return {f: float(np.clip((v - lo) / (hi - lo), 0, 1)) for f, v in moran.items()}
 
 
 def network(m, moran, z, top_layer=NETWORK_TOP_LAYER):
     """The hierarchy up to ``top_layer``, every node filled by its Moran's I, and violet edges between layer-0 factors
-    whose spots neighbour each other more than chance (as in the spatial notebook)."""
+    whose spots neighbor each other more than chance (as in the spatial notebook)."""
     keep = {f"L{k}" for k in range(top_layer + 1)}
     hier = {f: c for f, c in scd.tl.get_hierarchy(m, simplified=False).items() if f.split("_")[0] in keep}
     # min_fontsize 6.5 (default 5) for legibility; from 7 the nodes widen until they touch and neato draws
@@ -170,7 +170,7 @@ def roi_pieces(A, mask, min_spots=int(ROI["min_spots"])):
 
 
 def roi_factors(m, lab):
-    """For each region and layer, the factors with the largest mean normalised weight in its spots, and that share."""
+    """For each region and layer, the factors with the largest mean normalized weight in its spots, and that weight."""
     out = {}
     for r in ROI_MARKERS:
         sel = lab == r
@@ -190,7 +190,7 @@ def he_image(m):
 
 
 def spot_xy(m):
-    """Spot centres in hires-image pixels (y grows downwards, as in the image)."""
+    """Spot centers in hires-image pixels (y increases downward, as in the image)."""
     _, sf = he_image(m)
     return np.asarray(m.adata.obsm["spatial"]) * sf
 
@@ -213,7 +213,7 @@ def frame(ax, m, pad=20):
 
 
 def spatial_map(ax, m, values, title, note=None, cmap=scd.pl.FACTOR_CMAP, vmax=None, s=None, fontsize=6):
-    """Spots coloured by ``values`` (factor scores: the package's factor colormap)."""
+    """Spots colored by ``values`` (factor scores: the package's factor colormap)."""
     xy = spot_xy(m)
     frame(ax, m)
     ax.scatter(xy[:, 0], xy[:, 1], c=values, s=s or spot_size(ax, m), cmap=cmap, vmin=0,
@@ -242,8 +242,8 @@ def layer_maps(m, k, moran, path, cols=4):
 
 
 def figure(m, k_maps):
-    """(A) the spatial maps of the layer-``k_maps`` factors on one colour scale, without annotations; (B) the network
-    of layers 0 to NETWORK_TOP_LAYER with Moran's I and neighbourhood enrichment."""
+    """(A) the spatial maps of the layer-``k_maps`` factors on one color scale, without annotations; (B) the network
+    of layers 0 to NETWORK_TOP_LAYER with Moran's I and neighborhood enrichment."""
     plt.rcParams.update({"pdf.fonttype": 42})
     net = plt.imread(sm.output.network_png)
     names = list(m.factor_names[k_maps])
@@ -268,7 +268,7 @@ def figure(m, k_maps):
     cb.set_label(f"fraction of L{k_maps} weight", fontsize=5.2, labelpad=2); cb.ax.tick_params(labelsize=5, length=1.5)
     axB = fig.add_subplot(G[1]); axB.imshow(net, interpolation="lanczos"); axB.axis("off")
     # legends in the upper-left corner, which the shell layout of the negative binomial fit leaves empty (the
-    # lower-right corner holds L3_4)
+    # lower-right corner contains L3_4)
     cax2 = axB.inset_axes([0.02, 0.955, 0.15, 0.016])
     cb2 = plt.colorbar(plt.cm.ScalarMappable(norm=plt.Normalize(*MORAN_RANGE), cmap=MORAN_CMAP), cax=cax2,
                        orientation="horizontal")

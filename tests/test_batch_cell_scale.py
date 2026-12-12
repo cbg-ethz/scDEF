@@ -6,7 +6,7 @@
   ``batch_lib_ratio`` that ``cell_scale`` shrinks toward. Gene-independent, so it can
   only carry sequencing depth.
 * the **gene side** -- a ``gene_scale`` row per batch via per-batch ``gene_ratio`` /
-  ``gene_ratio_init``. Gene-specific, so it can absorb gene programmes.
+  ``gene_ratio_init``. Gene-specific, so it can absorb gene programs.
 
 ``batch_gene_scale=False`` keeps the cell side and drops the gene side. These tests do
 no fitting: they assert on what ``load_adata`` / ``init_var_params`` set, and evaluate
@@ -151,7 +151,7 @@ def test_per_batch_gene_scale_is_unchanged(models):
         np.asarray(m._gene_scale_onehot()), np.asarray(m.batch_indices_onehot)
     )
     # Per-batch gene_ratio rows are constant per batch but differ between batches
-    # (pre-existing behaviour: the prior rate carries no per-gene structure).
+    # (pre-existing behavior: the prior rate carries no per-gene structure).
     gr = np.asarray(m.gene_ratio)
     assert np.unique(gr[0]).size == 1 and np.unique(gr[1]).size == 1
     assert not np.isclose(gr[0, 0], gr[1, 0])
@@ -209,7 +209,7 @@ def test_global_params_layout_self_consistent(models, key):
 
 
 # --------------------------------------------------------------------------------
-# One forward ELBO evaluation per configuration (no optimisation)
+# One forward ELBO evaluation per configuration (no optimization)
 # --------------------------------------------------------------------------------
 
 

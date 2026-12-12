@@ -2,7 +2,7 @@
 analysis_crc_patients).
 
 A: per method, the ARI between the patients and the Leiden clusters within the shared cell types (x, 0 to 1 with the
-start at full scale) against within the tumour cells (y). B: the patient purity of the groups of tumour cells at the
+start at full scale) against within the tumor cells (y). B: the patient purity of the groups of tumor cells at the
 finest level (open) and at the level closest to layer 1 of the decomposition (filled), per method.
 """
 import os
@@ -69,7 +69,7 @@ def panel_two_views(ax, res):
     h = [plt.Line2D([], [], marker="o", ls="", ms=3.6 if k.startswith("scDEF") else 3.0, mfc=style.METHOD_COLORS[k],
                     mec=SCDEF_EDGE if k.startswith("scDEF") else "none", mew=0.4) for k in keys]
     labels = [style.METHOD_LABELS.get(k, k) for k in keys]
-    ncol = 5                         # matplotlib fills the legend by columns: reorder so that each row reads in order
+    ncol = 5                         # matplotlib fills the legend by columns: reorder such that each row reads in order
     nrow = -(-len(keys) // ncol)
     idx = [r * ncol + c for c in range(ncol) for r in range(nrow) if r * ncol + c < len(keys)]
     ax.legend([h[i] for i in idx], [labels[i] for i in idx], loc="upper center", bbox_to_anchor=(0.6, -0.27),

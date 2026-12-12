@@ -1,5 +1,5 @@
-"""One ablation fit on one programme simulation (rule analysis_ablation_sim; GPU): scDEF.learn() from one seed with one part of the model removed (config analyses_sim.ablation.variants), saved as
-the programme files with its record ("diag") in the .json."""
+"""One ablation fit on one program simulation (rule analysis_ablation_sim; GPU): scDEF.learn() from one seed with one part of the model removed (config analyses_sim.ablation.variants), saved as
+the program files with its record ("diag") in the .json."""
 import os
 import sys
 

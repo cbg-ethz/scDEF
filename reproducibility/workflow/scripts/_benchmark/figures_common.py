@@ -1,10 +1,10 @@
-"""Shared pieces of the real-data figures: rcParams, colours, model loading for figure rules, and the checks of the
+"""Shared pieces of the real-data figures: rcParams, colors, model loading for figure rules, and the checks of the
 choices in config/picks.yaml.
 
 The real-data figures of the paper were drawn with two sets of rcParams. ``RC_BATCH`` is the set of the batch-figure
 family (Figure 5 and the scripts that shared its style: the 3k, two-donor, interferon, planaria, HGSOC and Visium
-figures); ``_benchmark.style.RC`` is the set of the factor-evaluation family (programme, healthy-tumour figures). The
-3k main figure used both, the second over the first. They are kept apart so that each figure renders as in the paper.
+figures); ``_benchmark.style.RC`` is the set of the factor-evaluation family (program, healthy-tumor figures). The
+3k main figure used both, the second over the first. They are kept apart such that each figure renders as in the paper.
 """
 import json
 import os
@@ -26,14 +26,14 @@ BATCH_COLORS = style.BATCH_COLORS
 
 
 def batch_order(batches):
-    """The batches in the order of the figures: the control condition first, so that it is blue and the stimulated
+    """The batches in the order of the figures: the control condition first, such that it is blue and the stimulated
     one orange; the others
     alphabetical. The prepared data keep their alphabetical order ("IFN-β" before "control"), which the fits read."""
     return sorted(map(str, set(batches)), key=lambda b: (b != "control", b))
 
 
 def batch_colors(batches):
-    """The colour of each batch, by name, in the order of ``batch_order``."""
+    """The color of each batch, by name, in the order of ``batch_order``."""
     return dict(zip(batch_order(batches), BATCH_COLORS))
 
 
@@ -51,14 +51,14 @@ def apply_evals_style():
 
 
 def palette(cats):
-    """tab20 colours in the order of the categories (cell types)."""
+    """tab20 colors in the order of the categories (cell types)."""
     cmap = plt.get_cmap("tab20")
     return {c: cmap(i % 20) for i, c in enumerate(cats)}
 
 
 # The PBMC cell types of the figures that also show batches (Figure 4 and the two-donor and interferon supplementary
 # figures), by lineage, in hue families without the blue and orange of the batches: monocytes green, dendritic cells olive, B cells
-# purple, CD4 T cells pink, CD8 T and NK cells brown, megakaryocytes and erythrocytes grey.
+# purple, CD4 T cells pink, CD8 T and NK cells brown, megakaryocytes and erythrocytes gray.
 PBMC_TYPE_COLORS = {
     "CD14 Mono": "#2ca02c", "CD14+ monocyte": "#2ca02c", "CD16 Mono": "#98df8a", "CD16+ monocyte": "#98df8a",
     "DC": "#bcbd22", "Dendritic cell": "#bcbd22", "pDC": "#dbdb8d", "Plasmacytoid dendritic cell": "#dbdb8d",
@@ -70,8 +70,8 @@ PBMC_TYPE_COLORS = {
 
 
 def batch_figure_palette(cats):
-    """Cell type colours next to batch colours: ``PBMC_TYPE_COLORS`` by name, the other categories in the tab20
-    colours that are neither blue nor orange nor cyan, in the order of the categories."""
+    """Cell type colors next to batch colors: ``PBMC_TYPE_COLORS`` by name, the other categories in the tab20
+    colors that are neither blue nor orange nor cyan, in the order of the categories."""
     spare = [c for i, c in enumerate(plt.get_cmap("tab20").colors) if i not in (0, 1, 2, 3, 18, 19)]
     out, k = {}, 0
     for c in cats:
@@ -99,7 +99,7 @@ def umap_point_size(ax, n):
 
 def umap(ax, xy, colors, order=None, title=None, fontsize=6.5):
     """A UMAP in the preprint's style, that of sc.pl.umap with frameon=False: no frame, ticks or axis labels, opaque points of scanpy's
-    size for this panel, cells in a fixed random order. ``colors`` holds one colour per cell, in the order of ``xy``."""
+    size for this panel, cells in a fixed random order. ``colors`` contains one color per cell, in the order of ``xy``."""
     xy = np.asarray(xy)
     order = np.random.default_rng(0).permutation(len(xy)) if order is None else np.asarray(order)
     c = np.asarray(colors, dtype=object)[order]
@@ -112,7 +112,7 @@ def umap(ax, xy, colors, order=None, title=None, fontsize=6.5):
 
 
 def scatter(ax, xy, values, colors, title=None):
-    """An embedding coloured by a categorical value (``umap``)."""
+    """An embedding colored by a categorical value (``umap``)."""
     umap(ax, xy, [colors[v] for v in values], title=title)
 
 

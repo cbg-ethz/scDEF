@@ -1,5 +1,5 @@
 """The HGSOC data and models as the HGSOC figures and analyses read them:
-patients ordered by their number of cells, the two treatment phases, and the colours of both."""
+patients ordered by their number of cells, the two treatment phases, and the colors of both."""
 import matplotlib.pyplot as plt
 import pandas as pd
 
@@ -26,7 +26,7 @@ def patient_colors(patients):
 
 
 def load(model_dir, a, kind, pcol, phases):
-    """A HGSOC model with the patient and phase annotations, their colours and the confident signatures."""
+    """A HGSOC model with the patient and phase annotations, their colors and the confident signatures."""
     import scdef as scd
     from . import models
     m = models.load(model_dir, a, kind)
@@ -44,11 +44,11 @@ def within_patient_enrichment(m, k, phases, min_phase, min_cells, log2_fc, use_s
     """The Methods rule for treatment enrichment at layer ``k``: per patient with at least ``min_phase`` cells of each
     phase, log2 of the post-NACT over the treatment-naive fraction of the patient's cells that use each factor
     (0.5-cell pseudocount), for factors used by at least ``min_cells`` of the patient's cells. A cell uses every factor
-    with more than ``use_share`` of its normalized layer-``k`` weight, so that it can count towards several; without
+    with more than ``use_share`` of its normalized layer-``k`` weight, such that it can count towards several; without
     ``use_share``, it counts towards the factor it is assigned to (hard labels). Returns the log2 ratios
     (factors x patients) and, per factor, the patients tested and those at least ``log2_fc`` up or down. ``phases``
-    is (naive, post). Used by scripts/analyses/hgsoc_treatment.py (the Results on Figure 6) and by the programmes plot
-    of the decomposition (scripts/figures/hgsoc.py, Supplementary Figure S33), so that both use one rule."""
+    is (naive, post). Used by scripts/analyses/hgsoc_treatment.py (the Results on Figure 6) and by the programs plot
+    of the decomposition (scripts/figures/hgsoc.py, Supplementary Figure S33), such that both use one rule."""
     import numpy as np
     naive, post = phases
     obs = m.adata.obs
@@ -88,7 +88,7 @@ def batch_specific_by_rate(m, key, use_share, min_ratio, min_batch_cells, min_ce
     the top batch with the next one does not penalize data with many batches, as the composition of the using cells
     does. Returns one row per factor with at least ``min_cells`` cells: factor, n (assigned cells), batch (highest
     rate), rate, rate_second, ratio, specific. With ``mask`` (boolean over cells), only those cells are counted, in the
-    batch sizes, the rates and the assigned cells (the colorectal tumour cells or shared cell types, so
+    batch sizes, the rates and the assigned cells (the colorectal tumor cells or shared cell types, so
     that patients with different fractions of a cell type compare on one scale)."""
     import numpy as np
     obs = m.adata.obs

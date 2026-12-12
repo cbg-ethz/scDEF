@@ -1,9 +1,9 @@
-"""How each method mixes the patients of the colorectal data, within the tumour cells and within the shared cell types.
+"""How each method mixes the patients of the colorectal data, within the tumor cells and within the shared cell types.
 
 two_views: per method, the adjusted Rand index between the patients and the Leiden clusters of its representation
-(nSBM: its finest level) within the tumour cells and within each shared cell type; scDEF is the model with batch
+(nSBM: its finest level) within the tumor cells and within each shared cell type; scDEF is the model with batch
 annotations and its decomposition.
-levels: the patient purity of the groups of tumour cells at the finest level of each method and at its level with the
+levels: the patient purity of the groups of tumor cells at the finest level of each method and at its level with the
 number of groups closest to layer 1 of the decomposition; for the decomposition, its layers 0 and 1.
 """
 import os

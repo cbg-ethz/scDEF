@@ -777,9 +777,9 @@ def factor_diagnostics(
             and ``programme_cells_max`` the defaults are the thresholds of the
             second filter of [`learn`][scdef.scDEF.learn]. ``None`` disables it.
         programme_cells_max: a factor that is the largest part of fewer than this
-            share of the cells (at least 10 cells; a value of at least 1 is a
+            fraction of the cells (at least 10 cells; a value of at least 1 is a
             number of cells) also passes the rule on effective parents, as a
-            programme that cells of several branches use in part. Default
+            program that cells of several branches use in part. Default
             ``0.001``, as in the second filter of [`learn`][scdef.scDEF.learn].
             ``None`` disables it.
         figsize: Figure size (if ax is None)
@@ -844,7 +844,7 @@ def factor_diagnostics(
             batch_panel=False,
             show=False,
         )
-        # Both panels are drawn only when batch diagnostics exist, so colour the
+        # Both panels are drawn only when batch diagnostics exist, so color the
         # left one by batch_purity as well unless the caller chose otherwise —
         # the same factors then read the same way across both panels.
         left_color = "batch_purity" if color is None else color
@@ -910,7 +910,7 @@ def factor_diagnostics(
     if "original_factor_idx" in factor_obs_l0.columns:
         factor_obs_l0 = factor_obs_l0.sort_values("original_factor_idx")
         if not all_factors:
-            # factor_diagnostics keeps rows for every original L0 factor so that
+            # factor_diagnostics keeps rows for every original L0 factor such that
             # a filter can be re-widened; the default view must still show only
             # the factors the model currently keeps.
             kept_l0 = set(int(o) for o in model.factor_lists[0])
@@ -1018,7 +1018,7 @@ def factor_diagnostics(
         programme_cells_max is not None
         and "original_factor_idx" in factor_obs_l0.columns
     ):
-        # as in get_effective_factors: cells counted at their largest normalised layer-0 weight
+        # as in get_effective_factors: cells counted at their largest normalized layer-0 weight
         z0 = np.asarray(model.pmeans[f"{model.layer_names[0]}z"], dtype=float)
         assign = np.argmax(z0 / np.maximum(z0.sum(1, keepdims=True), 1e-300), axis=1)
         cell_counts = np.bincount(assign, minlength=z0.shape[1])[

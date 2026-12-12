@@ -1,7 +1,7 @@
 """The real-data benchmark input: one AnnData per data set that every method reads, its marker lists, and the derived
 planaria markers.
 
-The input holds the cells and genes the scDEF models were fitted on (``results/data/<d>/prepared.h5ad``), raw counts
+The input contains the cells and genes the scDEF models were fitted on (``results/data/<d>/prepared.h5ad``), raw counts
 in ``X`` and ``layers["counts"]`` (sparse, float32), the two annotation levels of the 2024 benchmark (the coarse labels
 prefixed "h"), the batch as ``Batch``, and the covariates of the 2024 scaled input.
 """
@@ -58,7 +58,7 @@ def build_input(prepared, spec):
     counts = sp.csr_matrix(prepared.layers["counts"]).astype(np.float32) if not sp.issparse(
         prepared.layers["counts"]) else prepared.layers["counts"].astype(np.float32).tocsr()
     if spec.get("prelabelled"):
-        # the human pancreas and the colorectal cancer data carry their labels, batch and depth
+        # the human pancreas and the colorectal cancer data contain their labels, batch and depth
         obs = prepared.obs[hobs + ["Batch", "total_counts"]].copy()
         obs.index = obs.index.astype(str)
         for k in hobs + ["Batch"]:
@@ -126,7 +126,7 @@ def markers_record(a, spec, markers, source):
 
 def derive_markers(a, fine_key, logfc_min, pct_min, top, padj_max, log=print):
     """Seurat FindAllMarkers defaults on the input (counts in X): for each type against all other cells, a Wilcoxon
-    test on log-normalised counts (1e4) of the genes with log2 fold change >= logfc_min (Seurat: log2 of mean(expm1)
+    test on log-normalized counts (1e4) of the genes with log2 fold change >= logfc_min (Seurat: log2 of mean(expm1)
     + 1) and detected in >= pct_min of either group; Bonferroni over all genes; the top `top` by fold change kept if
     the adjusted p-value is below padj_max. Returns (all tested genes, kept markers)."""
     from scipy.stats import mannwhitneyu

@@ -1,7 +1,7 @@
-"""The visual language of the paper's figures: one typeface and size, method colours, box plots with their points.
+"""The visual language of the paper's figures: one typeface and size, method colors, box plots with their points.
 
 Every figure script calls ``apply()`` before drawing. Conventions: DejaVu Sans at
-6.5 pt, 0.5 pt lines, bold 10 pt panel letters; one colour per method across all figures; every box plot shows its
+6.5 pt, 0.5 pt lines, bold 10 pt panel letters; one color per method across all figures; every box plot shows its
 values as dots under the box, with the fill at 0.45 opacity; factor scores in Spectral_r, gene scores in viridis.
 """
 import matplotlib
@@ -15,7 +15,7 @@ RC = {"font.family": "DejaVu Sans", "font.size": 6.5, "axes.labelsize": 6.5, "xt
       "ytick.major.width": 0.5, "xtick.major.size": 2, "ytick.major.size": 2, "pdf.fonttype": 42,
       "axes.spines.top": False, "axes.spines.right": False, "hatch.linewidth": 0.5}
 
-# One colour per method, in every figure (matplotlib's tab10).
+# One color per method, in every figure (matplotlib's tab10).
 METHOD_COLORS = {"scDEF": "#2ca02c", "scDEF light": "#98df8a", "scDEF_decomposed": "#98df8a", "scDEF_un": "#c7e9c0",
                  "PCA": "#e377c2", "Leiden": "#e377c2", "NMF": "#1f77b4", "scHPF": "#9467bd", "fscLVM": "#17becf",
                  "f-scLVM": "#17becf", "nSBM": "#7f7f7f", "scVI": "#ff7f0e", "Harmony": "#d62728",

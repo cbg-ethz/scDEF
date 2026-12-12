@@ -5,10 +5,10 @@ columns. Correct with the batch key, then decompose:
 - control against IFN-beta (interferon PBMCs), where batch is confounded with condition.
 
 Rows: UMAPs of the corrected fit by cell type and by batch at layers 0-2; what the per-batch gene scaling absorbed;
-the programmes plot (scd.pl.programmes) of the decomposition, layer 0 up to the fixed layer 2, with the cells grouped
+the programs plot (scd.pl.programmes) of the decomposition, layer 0 up to the fixed layer 2, with the cells grouped
 by batch, up to the same number of cells of each of six cell types in each batch, ordered within each batch by
 hierarchical clustering of their normalized layer-0 weights, a strip for the batch and one for the cell type (which
-does not group the cells) in the colours of the UMAPs, pies by cell type, and no mean weights.
+does not group the cells) in the colors of the UMAPs, pies by cell type, and no mean weights.
 """
 import os
 import sys
@@ -44,7 +44,7 @@ fc.apply_batch_style()
 
 
 def isg_axes(ref, dec, adata):
-    """Where the interferon programme lives: best |r| of any single dimension with the ISG score."""
+    """Where the interferon program lives: best |r| of any single dimension with the ISG score."""
     import harmonypy
     a = adata.copy()
     a.X = a.layers["counts"].copy()
@@ -61,7 +61,7 @@ def isg_axes(ref, dec, adata):
     for key, m in (("corrected", ref), ("audit", dec)):
         r, j = best(np.asarray(m.adata.obsm["X_L0"]))
         out[key] = dict(r=r, factor=m.factor_names[0][j])
-    # Harmony on the tutorial's PCA (normalise, log, regress out depth and mt, scale)
+    # Harmony on the tutorial's PCA (normalize, log, regress out depth and mt, scale)
     sc.pp.regress_out(a, ["total_counts", "pct_counts_mt"])
     sc.pp.scale(a, max_value=10)
     sc.tl.pca(a, n_comps=50, svd_solver="arpack", random_state=0)
@@ -117,7 +117,7 @@ def gene_scale_panel(ax, ref, ratio_label, annotate_top=0, step=8, n_isg=6):
     labelled += [g for g in v.index[:annotate_top] if g not in labelled]
     # the labels in a row along the top of the panel, above the points (the y axis has room for them), each joined to
     # its gene by a thin line to the middle of its lower edge, the interferon-stimulated genes in orange as their points;
-    # left to right in the order of the genes' log2 ratios, the legend at the lower left
+    # left to right in the order of the log2 ratios of the genes, the legend at the lower left
     fs = 5.4
     lo, hi = float(v.min()), float(v[labelled].max()) if labelled else float(v.max())
     top = lo + (hi - lo) / 0.66 if labelled else float(v.max())
@@ -153,8 +153,8 @@ isg = isg_axes(refif, decif, aif)
 
 
 def annotate_colors(m, types, batches, tcol, bcol):
-    """The cell type and batch colours of the UMAPs, as the categories and colours of the decomposition's AnnData, so
-    that the colour strips and pies of the programmes plot match the UMAP legends (two annotations, no merged
+    """The cell type and batch colors of the UMAPs, as the categories and colors of the decomposition's AnnData, so
+    that the color strips and pies of the programs plot match the UMAP legends (two annotations, no merged
     palette)."""
     obs = m.adata.obs
     for key, values, cmap in (("cell_type", types, tcol), ("batch", batches, bcol)):
@@ -164,9 +164,9 @@ def annotate_colors(m, types, batches, tcol, bcol):
 
 
 def programme_rows(m, types, batches):
-    """The rows of the programmes plot as they were selected when the cells were grouped by cell type and batch: the
-    layer-0 factors that a cell type of a batch uses with a mean normalised weight of at least ``min_share``, or that
-    are the largest factor of at least ``min_frac`` of the cells shown (at least 10), in the order of the tree; so that
+    """The rows of the programs plot as they were selected when the cells were grouped by cell type and batch: the
+    layer-0 factors that a cell type of a batch uses with a mean normalized weight of at least ``min_share``, or that
+    are the largest factor of at least ``min_frac`` of the cells shown (at least 10), in the order of the tree; such that
     grouping the cells by batch alone does not change which programs are shown."""
     from scdef.plotting.programmes import _drawn_cells, _tree_order
     obs = m.adata.obs
@@ -181,7 +181,7 @@ def programme_rows(m, types, batches):
 
 
 def programme_numbers(m, types, batches):
-    """Mean normalised layer-0 weight of every factor in each cell type and batch, and the top genes, for the text."""
+    """Mean normalized layer-0 weight of every factor in each cell type and batch, and the top genes, for the text."""
     from scdef.plotting.programmes import _shares
     S = _shares(m, 0)
     obs = m.adata.obs.loc[S.index]
@@ -219,11 +219,11 @@ for c, (ref, dec, blabel, rlabel, ncol, top, types) in enumerate(columns):
     bcolors = dict(zip(obs["batch"].cat.categories, dec.adata.uns["batch_colors"]))
     dec.adata.uns["batch_of_shown_types_colors"] = [bcolors[b] for b in batches] + ["#dddddd"]
     rows = programme_rows(dec, types, batches)
-    # node pies by cell type, in the colours of the cell type strip
+    # node pies by cell type, in the colors of the cell type strip
     # the tree up to layer 3: L3_1 of the interferon decomposition is the parent of the
     # control (L2_0) and stimulated (L2_2) monocyte branches
     # legible tree labels: the
-    # gene labels of the nodes at 5.3 pt with a white outline, the top gene of each node, each programme labelled once,
+    # gene labels of the nodes at 5.3 pt with a white outline, the top gene of each node, each program labeled once,
     # at its highest node, a wider tree and a narrower heatmap; factor names upright, genes in italics
     n_axes = len(fig.axes)
     scd.pl.programmes(dec, groupby="batch_of_shown_types", groups=batches, balance_by="cell_type",
@@ -238,11 +238,11 @@ for c, (ref, dec, blabel, rlabel, ncol, top, types) in enumerate(columns):
                       node_fontsize=5.3, node_genes=1, repeat_node_labels=False, node_label_halo=True,
                       node_label_placement="clear")
     for a_ in fig.axes[n_axes:]:
-        for ch in a_.child_axes:        # the colour bar's ticks at 5.3 pt
+        for ch in a_.child_axes:        # the color bar's ticks at 5.3 pt
             ch.tick_params(labelsize=5.3)
         if a_.get_xlabel() == "cells" and a_.child_axes:
-            # "cells" centred directly under the heatmap and the colour bar below it, so that the label is not read as
-            # the colour bar's; the axes reach below
+            # "cells" centered directly under the heatmap and the color bar below it, such that the label is not read as
+            # the color bar's; the axes reach below
             # the heatmap, as they share y with the tree, so the label is placed from the bottom of the image
             h_pt = a_.get_position().height * fig.get_figheight() * 72
             y0 = a_.transAxes.inverted().transform(a_.transData.transform((0, a_.images[0].get_extent()[2])))[1]

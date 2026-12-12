@@ -1,7 +1,7 @@
-"""Distribution of each cell's factor weights over the 30 simulated data sets (rule bench_sim_cell_weights; Reviewer
-3, point 1a): for the kept scDEF model with batch annotations (layers 0 and 1), NMF and scHPF (finest level), the
-share of the top factor, of the second, and the effective number of factors of each cell's weights; also on the share
-of the cell's expected counts each factor carries (scDEF, NMF)."""
+"""Distribution of the factor weights of each cell over the 30 simulated data sets (rule bench_sim_cell_weights;
+Supplementary Figure cell_weights): for the kept scDEF model with batch annotations (layers 0 and 1), NMF and scHPF
+(finest level), the fraction of the top factor, of the second, and the effective number of factors in the weights of
+each cell; also on the fraction of the expected counts of the cell that each factor explains (scDEF, NMF)."""
 import os
 import sys
 

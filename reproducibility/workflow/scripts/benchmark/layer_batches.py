@@ -1,5 +1,5 @@
 """Batches layer by layer on the four-batch data sets with distinct batches (rule bench_sim_layer_batches): the upper
-layers should hold what the batches share and the lower layers the batch-specific groups under each parent. For each layer of scDEF without batch annotations, with them, and of its decomposition, and for each
+layers should contain what the batches share and the lower layers the batch-specific groups under each parent. For each layer of scDEF without batch annotations, with them, and of its decomposition, and for each
 Leiden level of PCA and Harmony (resolutions of the scoring protocol, finest first):
 
 - shared_batch_ari: the batch ARI of the layer's assignments within each finest group present in several batches,

@@ -3,14 +3,14 @@
 Figure 6 (patients): A hierarchy, nodes split by patient; B cells per patient per factor and C UMAPs of the cell
 weights by patient (as in the preprint), both at the layers of fig5_layers; the decomposition's patient-specific layer-0 factors are in Supplementary Figure
 supp_hgsoc_programmes; D PCA UMAP; E Harmony UMAP; F patients per cluster.
-Figure 7 (treatment): A each patient's mean weight share of each layer-2 state before and after NACT; B PROGENy pathway
-scores per factor; C radial hierarchy by treatment and by patient; D radial hierarchy coloured by the scores of four
+Figure 7 (treatment): A the mean weight fraction of each layer-2 state in each patient before and after NACT; B PROGENy pathway
+scores per factor; C radial hierarchy by treatment and by patient; D radial hierarchy colored by the scores of four
 genes. The factor names and the technical factors are picks (config/picks.yaml, hgsoc/batch).
-Supplementary Figure supp_hgsoc_programmes: the programmes plot (scd.pl.programmes) of the decomposition, layer 0 up to
+Supplementary Figure supp_hgsoc_programmes: the programs plot (scd.pl.programmes) of the decomposition, layer 0 up to
 layer 4, with the cells grouped by treatment phase and by patient within each phase, every layer-0 factor with at least
 20 cells as a row, the patient-specific ones (by the rate of use in each
 patient) in bold, and those enriched in
-one treatment phase across patients in the colour of that phase.
+one treatment phase across patients in the color of that phase.
 """
 import os
 import textwrap
@@ -136,7 +136,7 @@ def patient_factors(dec, ref):
 
 
 def layer_umaps(fig, spec, m, pcol):
-    """UMAPs of the cell weights of each layer in FIG5_LAYERS, coloured by patient (scd.tl.umap, as Figure 5)."""
+    """UMAPs of the cell weights of each layer in FIG5_LAYERS, colored by patient (scd.tl.umap, as Figure 5)."""
     scd.tl.umap(m, layers=sorted(FIG5_LAYERS, reverse=True))
     pv = m.adata.obs["patient_id"].astype(str).to_numpy()
     g = GridSpecFromSubplotSpec(1, len(FIG5_LAYERS), subplot_spec=spec, wspace=0.06)
@@ -217,14 +217,14 @@ def fig5(ref, dec, a, pcol, emb):
 
 
 def supp_programmes(dec, specific, pcol, enriched):
-    """The programmes plot of the decomposition, the cells of each treatment phase ordered by a hierarchical
+    """The programs plot of the decomposition, the cells of each treatment phase ordered by a hierarchical
     clustering of their normalized layer-0 weights (Ward, optimal leaf ordering), with strips for the patient and the
     sampling site, up to
     cells_per_group cells of each patient in each phase, and the tree up to layer 4. Rows: every layer-0 factor with
     at least min_cells cells, the patient-specific ones (patient_factors) in bold; with the default selection by mean
-    share, the factors of EOC136 fall out, as its cells spread their weight over many. The labels of the factors
+    fraction, no factor of EOC136 is selected, as the weight of its cells is spread over many factors. The labels of the factors
     enriched in one treatment phase across patients (``enriched``: factor -> phase, the Methods rule of Figure 6 C
-    applied to the decomposition) are in the colour of that phase. The rule counts the cells that use each factor (more than
+    applied to the decomposition) are in the color of that phase. The rule counts the cells that use each factor (more than
     use_share of their normalized L0 weight), not the mean weight, because
     counting patients by the sign of the change in mean weight picks 17 factors with at least eight of ten patients in
     one direction, 10 of them patient-specific, from their small weights in the other patients."""
@@ -300,7 +300,7 @@ def names_table(m, enr, path):
 
 
 def condition_shares(m, k):
-    """Mean share of each layer-k factor in the cells' layer-k weights, per patient and treatment phase."""
+    """Mean fraction of each layer-k factor in the layer-k weights of the cells, per patient and treatment phase."""
     obs = m.adata.obs
     pat = obs["patient_id"].astype(str).to_numpy()
     ph = obs["treatment_phase"].astype(str).to_numpy()
@@ -313,7 +313,7 @@ def condition_shares(m, k):
 
 
 def change_order(m, k):
-    """Layer-k factors ordered by their mean within-patient change in weight share, rising after NACT first."""
+    """Layer-k factors ordered by their mean within-patient change in weight fraction, those higher after NACT first."""
     S = condition_shares(m, k)
     d = (S.xs(TREAT[1], level=1) - S.xs(TREAT[0], level=1)).mean()
     return d.sort_values(ascending=False).index.tolist()
@@ -324,7 +324,7 @@ def box_panel(fig, spec, m):
     at least MIN_PHASE cells of each phase, treatment-naive and post-NACT, with the patients as points joined by a
     line."""
     sel = [(str(f), str(name) if name else NAMES[str(f)]) for f, name in cfg["fig6a"]]
-    # a row above the boxes for the titles, which wrap at about 18 characters, so that they stay inside the figure
+    # a row above the boxes for the titles, which wrap at about 18 characters, such that they stay inside the figure
     # and clear of panel C
     top = GridSpecFromSubplotSpec(2, 1, subplot_spec=spec, height_ratios=[0.2, 1.0], hspace=0.0)
     g = GridSpecFromSubplotSpec(1, len(sel), subplot_spec=top[1], wspace=0.5)
@@ -362,7 +362,7 @@ TECHNICAL_GRAY = "#8c8c8c"   # the labels of the technical factors in fig6_hgsoc
 
 
 def gene_score_colorbar(fig, spec):
-    """The colour bar of the gene trees of fig6_hgsoc D: the score of the gene in each factor relative to the factor's top
+    """The color bar of the gene trees of fig6_hgsoc D: the score of the gene in each factor relative to the factor's top
     gene, in the gene colormap of make_graph(gene_score=...) (as in fig3_planaria D)."""
     holder = fig.add_subplot(spec)
     holder.axis("off")
@@ -416,7 +416,7 @@ def fig6(m, a, pcol):
     gC = GridSpecFromSubplotSpec(1, 2, subplot_spec=G[0, 1], wspace=0.02)
     for i, (key, title) in enumerate((("treatment_phase", "Treatment"), ("patient_id", "Patient"))):
         ax = fig.add_subplot(gC[i])
-        graphs.render_into(ax, graphs.radial_tree(m, wedged=key), "4,4", anchor="C")   # centred
+        graphs.render_into(ax, graphs.radial_tree(m, wedged=key), "4,4", anchor="C")   # centered
         ax.set_title(title, fontsize=6.5, pad=1)
         if i == 0:
             letters.append((G[0, 1], "C"))

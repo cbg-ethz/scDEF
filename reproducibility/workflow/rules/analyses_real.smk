@@ -1,5 +1,5 @@
-"""Analyses of the real-data models: programme evaluations (perturbation, replication), the cell split of the real-data ablation,
-healthy against tumour epithelium, the HGSOC treatment analysis and its check across seeds, transition paths.
+"""Analyses of the real-data models: program evaluations (perturbation, replication), the cell split of the real-data ablation,
+healthy against tumor epithelium, the HGSOC treatment analysis and its check across seeds, transition paths.
 
 Settings: config/figures.yaml (key `figures`); choices tied to the paper's models: config/picks.yaml. Inputs that this
 workflow does not compute yet, or computes only on a GPU, can be read from the outputs of the paper's scripts
@@ -51,7 +51,7 @@ def method_files(d, method):
     return [os.path.join(benchmark_method_dir(d, method), f) for f in files]
 
 
-# ----------------------------------------------------------------------------- programme evaluations
+# ----------------------------------------------------------------------------- program evaluations
 
 READOUTS = "confidence|weights|share|weightshare"
 PERT = FE["perturb"]
@@ -59,7 +59,7 @@ REP = FE["replicate"]
 
 
 rule analysis_factor_evals_perturb:
-    """Which programme separates stimulated from control cells in each cell type (interferon PBMCs)."""
+    """Which program separates stimulated from control cells in each cell type (interferon PBMCs)."""
     input:
         benchmark_input=benchmark_input(PERT["dataset"]),
         data=prepared(PERT["dataset"]),
@@ -86,7 +86,7 @@ rule analysis_factor_evals_perturb:
 
 
 rule analysis_factor_evals_replicate:
-    """Do programmes, and their parents, have counterparts in the other PBMC data sets."""
+    """Do programs, and their parents, have counterparts in the other PBMC data sets."""
     input:
         benchmark_inputs=[benchmark_input(d) for d in REP["datasets"]],
         data=[prepared(d) for d in REP["datasets"]],
@@ -136,7 +136,7 @@ rule analysis_coherence_split:
         "../scripts/analyses/coherence_split.py"
 
 
-# ----------------------------------------------------------------------------- healthy and tumour epithelium
+# ----------------------------------------------------------------------------- healthy and tumor epithelium
 
 
 rule analysis_healthy_tumour:
@@ -160,7 +160,7 @@ rule analysis_healthy_tumour:
 
 
 rule analysis_healthy_tumour_pair:
-    """Tumour epithelium of one patient against normal epithelium of another, the two batches coinciding with the
+    """Tumor epithelium of one patient against normal epithelium of another, the two batches coinciding with the
     tissue, fitted with and without batch annotations."""
     input:
         data=prepared("crc_epithelium_pair"),
@@ -188,7 +188,7 @@ CRC = FIGCFG["crc"]
 
 
 rule analysis_crc_patients:
-    """How each method mixes the patients of the colorectal data within the tumour cells and within the shared cell
+    """How each method mixes the patients of the colorectal data within the tumor cells and within the shared cell
     types: the patient ARI of its Leiden clusters, and the patient purity of its levels."""
     input:
         benchmark_input=f"{BR}/crc/input.h5ad",

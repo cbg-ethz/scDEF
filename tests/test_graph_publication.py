@@ -1,12 +1,12 @@
 """make_graph and get_hierarchy options for publication trees.
 
 - every edge of a ``hierarchy`` is drawn, at least ``min_edge_width`` wide; its width is the
-  child's share of its weight to the parent's layer;
+  child's fraction of its weight to the parent's layer;
 - ``drop_factors`` leaves the factors and their edges out of the graph;
 - ``get_hierarchy(drop_factors=...)`` accepts dropping whole layers;
 - labels use ``fontname`` (default DejaVu Sans; Graphviz otherwise falls back to Times), and the
   genes of node signatures are italic;
-- ``edge_color`` colours the edges when ``color_edges=False``, so that a ``path`` stands out;
+- ``edge_color`` colors the edges when ``color_edges=False``, such that a ``path`` stands out;
 - ``show_confidences`` prints "stability 0.87" instead of a bare "(0.873)".
 """
 import re
@@ -146,7 +146,7 @@ def test_show_confidences_labels_the_stability(model):
 
 
 def test_thin_weight_edges_fade_with_their_width():
-    """make_graph(edge_opacity=True): an edge thinner than 1 pt is drawn with opacity equal to its width, so that a
+    """make_graph(edge_opacity=True): an edge thinner than 1 pt is drawn with opacity equal to its width, such that a
     near-zero weight, which viewers draw one pixel wide, does not look like a visible edge.
     """
     from scdef.plotting.graph import _faded_edge_color
@@ -155,5 +155,5 @@ def test_thin_weight_edges_fade_with_their_width():
     assert _faded_edge_color("#1f77b4", 0.5) == "#1f77b480"  # half opacity at 0.5 pt
     assert (
         _faded_edge_color(None, 0.0) == "#00000000"
-    )  # no colour given: black, transparent at 0 pt
+    )  # no color given: black, transparent at 0 pt
     assert _faded_edge_color("not-a-colour", 0.1) == "not-a-colour"

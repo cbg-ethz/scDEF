@@ -1,12 +1,12 @@
 """Supplementary figures supp_crc_programmes and supp_crc_nontumour: the decomposition of the colorectal data with
 layer 2 fixed, drawn by scd.pl.programmes up to layer 2.
 
-supp_crc_programmes: the tumour cells, grouped by patient. supp_crc_nontumour: the T, B, myeloid and stromal cells,
+supp_crc_programmes: the tumor cells, grouped by patient. supp_crc_nontumour: the T, B, myeloid and stromal cells,
 grouped by cell type and balanced over the patients, ordered by hierarchical clustering within a cell type, with a
-patient strip in the colours of supp_crc_programmes and each node of the hierarchy split by patient.
-The numbers: the factors of the tumour branch and the patients of their tumour cells, the rows of supp_crc_nontumour,
-and which factors are patient-specific (the rule of the HGSOC data, counted over the tumour cells for the factors of
-the tumour branch and over the shared cell types for the others).
+patient strip in the colors of supp_crc_programmes and each node of the hierarchy split by patient.
+The numbers: the factors of the tumor branch and the patients of their tumor cells, the rows of supp_crc_nontumour,
+and which factors are patient-specific (the rule of the HGSOC data, counted over the tumor cells for the factors of
+the tumor branch and over the shared cell types for the others).
 """
 import os
 import sys
@@ -66,7 +66,7 @@ def shared_programmes(dec, ctype, names, pcol):
                             n_genes=int(pcfg["n_genes"]), show=False, balance_by="patient", annotate=["patient"],
                             cell_order="cluster", pie_by="patient", max_cells_per_group=int(pcfg["max_cells_per_type"]),
                             strip_labels=[SHARED_TYPE, "patient"], colorbar_label=CBAR, legend=False)
-    # the cell types above the strips, the patients below the colour bar
+    # the cell types above the strips, the patients below the color bar
     strip = next(ax for ax in fig.axes if any(t.get_text() == SHARED_TYPE for t in ax.texts))
     bb = strip.get_position()
     fig.legend(handles=[matplotlib.patches.Patch(color=c, label=t) for t, c in zip(types, TYPE_COLORS)],
@@ -99,7 +99,7 @@ def shown_rows(fig, dec, shared):
 
 
 def branch_rows(dec, tumour, branch):
-    """Per layer of the tumour branch, each factor's tumour cells and their most common patient."""
+    """Per layer of the tumor branch, each factor's tumor cells and their most common patient."""
     obs = dec.adata.obs
     out = {}
     for k in (2, 1, 0):

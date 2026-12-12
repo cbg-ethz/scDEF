@@ -12,7 +12,7 @@ import numpy as np
 
 
 def clear_caches(m):
-    """Drop the jitted training steps before pickling (they hold closures that cannot be pickled)."""
+    """Drop the jitted training steps before pickling (they contain closures that cannot be pickled)."""
     for attr in ("_learn_step_cache", "_learn_jit_cache"):
         if hasattr(m, attr):
             setattr(m, attr, None)
@@ -38,7 +38,7 @@ def describe(m, seed, minutes, label=None):
 
 
 def assignments(m):
-    """Each cell's factor at every layer, for comparing seeds (Supplementary Figure seeds)."""
+    """The factor of each cell at every layer, for comparing seeds (Supplementary Figure seeds)."""
     return {ln: m.adata.obs[ln].astype(str).to_numpy() for ln in m.layer_names if ln in m.adata.obs}
 
 

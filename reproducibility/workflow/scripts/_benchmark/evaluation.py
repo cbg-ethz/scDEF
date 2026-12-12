@@ -200,7 +200,7 @@ def hierarchy_accuracy_scdef(m, keys, true_h, corrected):
 
 def signature_consistency(var_names, hierarchy, signatures, scores, sizes, top_genes):
     """Hierarchical signature consistency (2024): for each parent with children, the Jaccard index of its top genes and
-    those of the size-weighted mean of its children's max-normalised scores."""
+    those of the size-weighted mean of its children's max-normalized scores."""
     su = _su()
     var_names = pd.Index(var_names)
     overlaps = []
@@ -394,7 +394,7 @@ def protocol_values(obs, celltype_key, batch_key, method, cfg, latent=None, leve
 
 # =========================================================================== 3. signature readouts
 def enriched_factors(weights, labels, groups):
-    """For each group, the column with the largest mean normalised weight in the group over the mean outside it."""
+    """For each group, the column with the largest mean normalized weight in the group over the mean outside it."""
     W = np.asarray(weights, dtype=float)
     W = W / np.maximum(W.sum(1, keepdims=True), 1e-12)
     labels = np.asarray(labels).astype(str)
@@ -586,7 +586,7 @@ def _best_f1(G, z):
 def batch_groups(obs, finest, groups, rule, fine="GroupC"):
     """Shared and batch-specific groups at a method's finest level: a cluster is batch-specific with >= min_fraction
     of its cells from one batch and >= min_cells cells; a true specific group is kept when its best-F1 cluster has
-    F1 >= min_f1 and is batch-specific, a shared group when it is not; shared_split: the share of the cells of the
+    F1 >= min_f1 and is batch-specific, a shared group when it is not; shared_split: the fraction of the cells of the
     shared groups in batch-specific clusters."""
     z = np.asarray(finest).astype(str)
     batch = obs["Batch"].astype(str).to_numpy()
@@ -616,13 +616,13 @@ def batch_groups(obs, finest, groups, rule, fine="GroupC"):
 
 
 def knn_batch_groups(obs, X, groups, k=15, fine="GroupC"):
-    """Shared and batch-specific groups from the k nearest neighbours (Euclidean) of every cell in a representation,
+    """Shared and batch-specific groups from the k nearest neighbors (Euclidean) of every cell in a representation,
     without clustering.
 
-    shared: for each cell of a shared group, the number of its neighbours in the same group and from another batch,
+    shared: for each cell of a shared group, the number of its neighbors in the same group and from another batch,
     over k times the fraction of the other cells of its group from another batch, averaged over the cells of each
     group and then over groups: 1 when the group is found and its batches are mixed as at random, near 0 when it is
-    split by batch or not found. specific: the fraction of the neighbours of each cell of a batch-specific group in
+    split by batch or not found. specific: the fraction of the neighbors of each cell of a batch-specific group in
     the same group, averaged likewise: 1 when the group is kept apart, about 0.5 when it is merged with one sibling."""
     from sklearn.neighbors import NearestNeighbors
     y = obs[fine].astype(str).to_numpy()
@@ -672,7 +672,7 @@ def scib_batch_groups(obs, X, groups, fine="GroupC"):
 
 def nesting(obs, levels, groups, kept, min_f1, fine="GroupC", parent_level="GroupB"):
     """Batch-specific groups nested under their shared parent: kept (batch_groups) and, at the method's level with the
-    best ARI to the parent level, the cluster holding most of the group's cells also holds most of the cells of each
+    best ARI to the parent level, the cluster with most of the cells of the group also has most of the cells of each
     sibling and has F1 >= min_f1 with the parent."""
     from sklearn.metrics import adjusted_rand_score
     zs = [np.asarray(z).astype(str) for _, z in levels]

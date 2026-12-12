@@ -1,5 +1,5 @@
 """scIB integration metrics (scib-metrics package defaults) on the saved embeddings of one integration data set
-(rule bench_real_scib; env scib). Proportions of each cell's weights for scDEF, NMF and scHPF; the embedding as saved
+(rule bench_real_scib; env scib). Proportions of the weights of each cell for scDEF, NMF and scHPF; the embedding as saved
 for the others; the PCA method's embedding as the pre-integrated reference (PCR comparison). nSBM has no embedding."""
 import os
 import sys

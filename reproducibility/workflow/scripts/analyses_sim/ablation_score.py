@@ -1,8 +1,8 @@
-"""Scores of the ablation (rule analysis_ablation_score): on the programme
+"""Scores of the ablation (rule analysis_ablation_score): on the program
 simulations, per fit the layer sizes, log-likelihood, weight concentration and best ARI with each true level, and per
-programme the share-readout gene precision and the parent's placement, and per fit the layer-0 factors that match a
-simulated group or programme and those that match nothing (SA.matched_layer0); on the PBMCs, Spectra's coherence of every
-programme on the held-out cells of split 0, and per fit its record."""
+program the gene precision of the `share` readout and the parent's placement, and per fit the layer-0 factors that match a
+simulated group or program and those that match nothing (SA.matched_layer0); on the PBMCs, Spectra's coherence of every
+program on the held-out cells of split 0, and per fit its record."""
 import os
 import sys
 

@@ -1,5 +1,5 @@
 """Principal components and the levels of the simulated hierarchy (rule bench_sim_pc_levels): for each PC of
-the PCA embedding the benchmark scored, eta squared of the 2-group labels, the further share of the 4-group and
+the PCA embedding the benchmark scored, eta squared of the 2-group labels, the further fraction of the 4-group and
 8-group labels and, with four batches, of the batch."""
 import os
 import sys

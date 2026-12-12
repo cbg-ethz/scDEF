@@ -153,7 +153,7 @@ def get_soft_prec_scores(model, obs_key, obs_vals, eps=1e-12):
 
         soft_prec(F, V) = sum(p_{iF} for i in V) / sum(p_{iF} for all i)
 
-    where ``p`` is the row-normalised ``X_<layer>_probs``.  A value of 0.5
+    where ``p`` is the row-normalized ``X_<layer>_probs``.  A value of 0.5
     means the factor's soft mass is evenly split; values near 1.0 mean the
     factor is almost exclusively used by *V*-cells.  Unlike ``weights``
     (soft F1), this is **not** penalised by low recall, so even a low-ARD
@@ -210,9 +210,9 @@ def get_signature_scores(model, obs_key, obs_vals, markers, top_genes=10):
         np.zeros((n_obs, len(model.factor_names[idx]))) for idx in range(model.n_layers)
     ]
     for i, obs in enumerate(obs_vals):
-        # An annotation value with no marker list -- a NaN from unannotated cells,
-        # or simply a category the user did not supply markers for -- leaves this
-        # row at zero rather than raising KeyError.
+        # An annotation value with no marker list (a NaN from unannotated cells,
+        # or a category without markers) leaves this row at zero rather than
+        # raising KeyError.
         if obs not in markers:
             continue
         markers_type = markers[obs]

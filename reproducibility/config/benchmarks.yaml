@@ -15,12 +15,12 @@ benchmarks:
     nmf_min_own_genes: 5                        # NMF keeps the largest k whose factors all have > 5 own top genes
     muvi_r2_share: 0.95                         # f-scLVM keeps the factors explaining 95% of the variance
     nsbm_min_mean_cluster_share: 0.01           # nSBM's finest level used: mean cluster > 1% of cells, no singleton
-    # graph-tool takes the seed 0 as a request for an entropy seed, so nSBM with seed 0 (replicate 0 of each
-    # simulation setting, where the seed is the replicate) was not reproducible; those runs use this seed instead,
-    # fixed before any result with it was seen. Seeds 1-4 reproduce the paper's runs bit for bit.
+    # graph-tool takes the seed 0 as a request for an entropy seed, which is not reproducible, so the nSBM runs with
+    # seed 0 (replicate 0 of each simulation setting, where the seed is the replicate) use this seed instead. Seeds 1-4
+    # reproduce the paper's runs exactly.
     nsbm_seed_for_zero: 100
     signature_genes_saved: 200                  # genes of each saved signature (outputs.json)
-    target_sum: 10000                           # log-normalisation: normalize_total(1e4), log1p
+    target_sum: 10000                           # log-normalization: normalize_total(1e4), log1p
     scaled_max_value: 10                        # f-scLVM's scaled input (real data): scale(max_value=10)
     n_top_genes: {PCA: 2000, NMF: 4000, scHPF: 4000, fscLVM: 4000, nSBM: 2000, scVI: 2000, Harmony: 2000,
                   Scanorama: 2000}
@@ -145,11 +145,11 @@ benchmarks:
       dataset: pbmcs3k
       seeds: [42, 1, 2, 3, 4]
       scdef_fit: nobatch
-      # The reruns use 16 threads (this machine's share); the benchmark's runs used 24. The methods below are also
+      # The reruns use 16 threads and the benchmark's runs used 24. The methods below are also
       # rerun at the benchmark's seed and compared with its run, to show whether the thread count matters.
       threads: 16
       check_benchmark_seed: [PCA, NMF, scHPF, nSBM]
-      # The real-data benchmark matches no level of the other methods to scDEF's layers. Fixed before any rerun:
+      # The real-data benchmark matches no level of the other methods to scDEF's layers. Here,
       # the level of a method matched to a scDEF layer is the one whose number of clusters is closest to
       # the layer's (median over seeds; ties: the finer level), by position in the sweep (resolution or number of
       # factors, the same for every seed); nSBM, whose levels are its own per run, per seed, as the benchmark picks
@@ -198,8 +198,8 @@ benchmarks:
 
   # ------------------------------------------------------------------------------------------------ figures
   figures:
-    # Figure 2 B and C read the simulated programmes from rules/analyses_sim.smk (analysis_programmes_score).
-    # The simulation figures' baselines (_benchmark/style.py METHOD_COLORS holds the methods' colours)
+    # Figure 2 B and C read the simulated programs from rules/analyses_sim.smk (analysis_programmes_score).
+    # The simulation figures' baselines (_benchmark/style.py METHOD_COLORS contains the colors of the methods)
     extra_colors: {Leiden_Ward: "0.15", scDEF_1L_Ward: "#bcbd22"}
     extra_labels: {Leiden_Ward: Leiden + Ward, scDEF_1L_Ward: 1-layer scDEF + Ward}
     # Figure 2 D reads the batch-specific groups of scDEF from the decomposition at top layer 2, as every real-data

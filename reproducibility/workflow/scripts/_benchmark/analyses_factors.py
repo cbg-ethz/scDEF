@@ -1,9 +1,9 @@
-"""Programmes of scDEF and of the other methods, read as ranked genes and cell scores, and their evaluations: the
+"""Programs of scDEF and of the other methods, read as ranked genes and cell scores, and their evaluations: the
 perturbation and replication readouts (Spectra-style).
 
-scDEF's programmes are read by the share readout (each factor's share of a gene's weight Psi within its layer) unless
+scDEF's programs are read by the `share` readout (each factor's fraction of the weight Psi of a gene within its layer) unless
 another readout is named: "confidence" (get_rankings with top_genes, confidence and mean combined), "weights"
-(posterior mean weights), "share", "weightshare" (Psi times share).
+(posterior mean weights), "share", "weightshare" (Psi times that fraction).
 """
 import json
 import os

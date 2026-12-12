@@ -6,7 +6,7 @@ progressively broader ones above. From one model you get a hierarchy of cell sta
 a gene signature for each factor, and a low-dimensional representation per layer.
 
 The input is an [AnnData](https://anndata.readthedocs.io/en/latest/) object with
-**raw UMI counts** — not normalized or log-transformed — and, ideally, filtered to
+**raw UMI counts** (not normalized or log-transformed), ideally filtered to
 highly variable genes. With scDEF [installed](../installation.md):
 
 ```python
@@ -55,8 +55,8 @@ run with the default settings takes at least about 20 minutes per seed on a
 CPU, and can take hours. Five seeds take five times as long. See
 [Installation](../installation.md#gpu-support) to use a GPU.
 
-When `learn()` returns, the results are written onto `model.adata` — the model
-copies the AnnData you pass it, so your own object is left untouched. See the
+When `learn()` returns, the results are written onto `model.adata`. The model
+copies the AnnData you pass it, so your own object is left unchanged. See the
 [Analysis workflow](../workflow.md) for the full list of keys.
 
 From there, the common things to do are:

@@ -1,6 +1,6 @@
-"""Scores of the simulated programmes (rule analysis_programmes_score):
-per data set, readout and programme, the precision of the top 40 genes of the best-matching component, the Spearman
-correlation of its cell scores with the true activity, and for scDEF where the matched factor's tree parent sits.
+"""Scores of the simulated programs (rule analysis_programmes_score):
+per data set, readout and program, the precision of the top 40 genes of the best-matching component, the Spearman
+correlation of its cell scores with the true activity, and for scDEF the placement of the matched factor's tree parent.
 Also programs_scores_extra.csv, the sparse NMF runs."""
 import os
 import sys

@@ -1,16 +1,16 @@
-"""Which groups each simulated programme reaches through the edges of scDEF's graph (rule analysis_programme_edges;
+"""Which groups each simulated program reaches through the edges of scDEF's graph (rule analysis_programme_edges;
 Supplementary Figure sims_programme_example).
 
-For each programme, the factor (any layer) whose top genes, ranked by the factor's share of their gene scores as in
-Figure 2 C, best match the programme's genes; its edges are its weights W from the parents in the layer above,
-normalised to sum to one (what scd.pl.programmes draws). Each parent is described by the middle groups of the cells
-assigned to it at its layer (by the mean normalised cell weight of each group when no cell is assigned to it). The
-edge profile of the programme is the edge-weighted sum of its parents' profiles, and its reach is the number of middle
+For each program, the factor (any layer) whose top genes, ranked by the factor's fraction of their gene scores as in
+Figure 2 C, best match the program's genes; its edges are its weights W from the parents in the layer above,
+normalized to sum to one (what scd.pl.programmes draws). Each parent is described by the middle groups of the cells
+assigned to it at its layer (by the mean normalized cell weight of each group when no cell is assigned to it). The
+edge profile of the program is the edge-weighted sum of its parents' profiles, and its reach is the number of middle
 groups with at least half of the largest value, the rule of panel C; the tree reach is the same for the parent with
-the largest edge alone (the tree); the true reach is the number of middle groups in which the programme is active.
+the largest edge alone (the tree); the true reach is the number of middle groups in which the program is active.
 
-Not the mean normalised cell weight of each parent per group with at least 10% of the profile (scd.pl.programmes'
-edge threshold): by that, every programme reaches all four middle groups, because every factor keeps some weight in
+Not the mean normalized cell weight of each parent per group with at least 10% of the profile (scd.pl.programmes'
+edge threshold): by that, every program reaches all four middle groups, because every factor keeps some weight in
 every group.
 """
 import json

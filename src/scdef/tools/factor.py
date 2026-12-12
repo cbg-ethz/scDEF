@@ -246,7 +246,7 @@ def get_technical_factors(model: "scDEF") -> List[str]:
     are no longer kept by the model are omitted.
 
     Args:
-        model: fitted scDEF model whose ``factor_obs`` carries the flags.
+        model: fitted scDEF model with the flags in ``factor_obs``.
 
     Returns:
         Current factor names flagged technical, or ``[]`` if none are flagged or
@@ -277,7 +277,7 @@ def get_batch_technical_factors(model: "scDEF") -> List[str]:
     representation and leaves the model itself untouched.
 
     Args:
-        model: fitted scDEF model whose ``factor_obs`` carries the flags.
+        model: fitted scDEF model with the flags in ``factor_obs``.
 
     Returns:
         Current layer-0 factor names flagged batch-technical, or ``[]`` if none
@@ -566,7 +566,7 @@ def get_stored_confident_signatures(
         return_combined_scores: also return the per-gene combined scores used to
             order each signature.
         return_signature_confidences: also return the per-factor weighted Jaccard
-            confidence — how stable the gene list is across posterior samples.
+            confidence, which measures how stable the gene list is across posterior samples.
 
     Returns:
         The signatures per factor, alone or followed by whichever of the optional
@@ -829,11 +829,11 @@ def marker_scores_from_usages(counts: Any, usages: np.ndarray) -> np.ndarray:
     """Marker scores of factors from any count matrix and per-cell factor usages.
 
     The cNMF "gene spectra scores" (Kotliar et al. 2019, eLife): the coefficients of an
-    ordinary least-squares regression, without intercept, of each gene's standardised
-    expression (counts per million per cell; each gene centred and scaled to unit variance
-    over cells) on the usages. A gene with a large score for a factor is expressed above its
+    ordinary least-squares regression, without intercept, of the standardized expression of
+    each gene (counts per million per cell, centered and scaled to unit variance
+    over cells) on the usages. A gene with a large score for a factor is expressed above
     average in the cells that use that factor, holding the other factors fixed, so the score
-    contrasts a factor with the others, where the gene loadings describe the programme alone.
+    contrasts a factor with the others, where the gene loadings describe the program alone.
 
     Args:
         counts: cells x genes counts (dense or scipy sparse).
@@ -878,8 +878,8 @@ def marker_scores(
     """Marker scores of the factors of one layer: genes that distinguish each factor's cells.
 
     ``marker_scores_from_usages`` on the model's counts and on the proportions of the cell
-    weights of the layer (each cell's weights divided by their sum). The gene loadings
-    (``get_signatures_dict``) describe each factor's programme; the marker scores rank the genes
+    weights of the layer (the weights of each cell divided by their sum). The gene loadings
+    (``get_signatures_dict``) describe each factor's program; the marker scores rank the genes
     by how much more they are expressed where the factor is used, against the other factors of
     the layer.
 
@@ -1000,7 +1000,7 @@ def tree_assignment_name_indices(model: "scDEF", layer_idx: int) -> np.ndarray:
 
     Layer 0 is the posterior-mean ``z`` argmax, as in ``hard_assignment_name_indices``. Each upper
     layer is the
-    parent of the cell's assignment one layer below: the kept upper factor with the largest ``W``
+    parent of the assignment of the cell one layer below: the kept upper factor with the largest ``W``
     weight on that lower factor. A cell therefore stays in one branch of the tree at every layer,
     as ``make_graph`` draws it.
 
@@ -1373,7 +1373,7 @@ def factor_diagnostics(
             and ``gene_scale_affinity_batch``, that batch. High values say the
             factor is built from the genes the reference fit's per-batch term
             absorbed; they do **not** say the factor is technical (on a
-            condition-like batch key that programme is the biology of the
+            condition-like batch key that program is the biology of the
             experiment). See that function's docstring.
     """
     batch_key = _resolve_diagnostics_batch_key(model, batch_key)
@@ -1741,7 +1741,7 @@ def factor_diagnostics(
 
     # Cache a complete snapshot of factor_obs keyed by (child_layer,
     # original_factor_idx). This is the source of truth for filtering
-    # decisions (e.g. get_effective_factors / filter_factors), so that
+    # decisions (e.g. get_effective_factors / filter_factors), such that
     # re-filtering with looser thresholds still sees diagnostics for
     # factors previously dropped from the live factor_obs view.
     model.adata.uns["factor_obs_full"] = factor_obs.copy()
@@ -1818,7 +1818,7 @@ def get_obs_score_rankings(
         obs_key: column in ``model.adata.obs`` holding the annotation to score against.
         obs_values: one or more values of ``obs_key`` to rank factors for. A single
             string is treated as a one-element list.
-        mode: which association score to rank by — ``"fracs"`` (fraction of the
+        mode: which association score to rank by: ``"fracs"`` (fraction of the
             annotation's cells assigned to the factor), ``"f1"`` (F1 of the
             assignment), ``"weights"``, ``"prob"``, ``"soft_prec"``, or ``"score"``
             (mean factor score).
@@ -1962,10 +1962,10 @@ def get_obs_value_specific_factors(
         obs_values: values of ``obs_key`` to find specific factors for. A single
             string is treated as a one-element list; with one value there is no
             competitor, so specificity equals the raw score.
-        mode: association score to compute specificity from — see
-            [`get_obs_score_rankings`][scdef.tl.get_obs_score_rankings] for the options.
-        min_specificity: drop factors whose margin over the best competing value
-            falls below this. The default of 0.0 keeps any factor that leads.
+        mode: association score to compute specificity from (see
+            [`get_obs_score_rankings`][scdef.tl.get_obs_score_rankings] for the options).
+        min_specificity: drop factors with a margin over the best competing value
+            below this. The default of 0.0 keeps any factor that leads.
         top_n: keep at most this many factors per value, most specific first.
             Defaults to all that pass ``min_specificity``.
         recompute: force the underlying score matrix to be recomputed rather than
@@ -1974,7 +1974,7 @@ def get_obs_value_specific_factors(
             competing value, instead of just the factor names.
 
     Returns:
-        Factor names per ``obs_value``, or — when ``return_scores`` is True — a
+        Factor names per ``obs_value``, or, when ``return_scores`` is True, a
         DataFrame with the score, the margin, and which value came second.
     """
     if isinstance(obs_values, str):
@@ -2546,7 +2546,7 @@ def set_cell_entropies(
 
     Args:
         model: fitted scDEF model, with ``annotate_adata`` (or ``fit``) already run
-            so that ``adata.obsm['X_<layer>']`` exists.
+            such that ``adata.obsm['X_<layer>']`` exists.
         layers: layers to compute entropy for, as indices or names. Defaults to every
             layer.
         key_suffix: suffix of the entropy column written to ``adata.obs``; the full
@@ -2629,15 +2629,15 @@ def compute_within_group_pairwise_dissimilarity(
 
     Args:
         model: fitted scDEF model, with ``annotate_adata`` (or ``fit``) already run
-            so that ``adata.obsm['X_<layer>']`` exists.
+            such that ``adata.obsm['X_<layer>']`` exists.
         layer: layer whose factor memberships represent each cell, as an index or a
             name from ``model.layer_names``.
         obs_key: column in ``model.adata.obs`` defining the groups; distances are
             computed only between cells sharing a value.
-        metric: distance between two cells' membership vectors — ``"jsd"``
+        metric: distance between the membership vectors of two cells: ``"jsd"``
             (Jensen-Shannon, the default, appropriate for the normalized memberships),
-            ``"euclidean"``, or ``"cosine"``.
-        eps: floor applied when normalizing memberships, so that a cell with no
+            ``"euclidean"`` or ``"cosine"``.
+        eps: floor applied when normalizing memberships, such that a cell with no
             assigned factor does not divide by zero.
 
     Returns:
@@ -2961,7 +2961,7 @@ def _propagate_flag_upwards(
 
     ``complete_hierarchy`` speaks *current* model names while ``factor_obs`` is keyed
     by stable original-index labels, so every name is resolved before use. Parents are
-    visited bottom-up (by layer) so that a newly flagged parent propagates to its own
+    visited bottom-up (by layer) such that a newly flagged parent propagates to its own
     parent in the same pass. A parent with no children, or with a child whose row
     cannot be resolved, is never flagged.
     """
@@ -3036,8 +3036,8 @@ def set_technical_factors(
             layer-0 factors when ``factors`` is None. Same semantics as
             ``scDEF.filter_factors(..., min_cells_lower=...)``.
         programme_cells_max: a factor that is the largest part of fewer than this
-            share of the cells (at least 10 cells) is not flagged for its effective
-            parents, as a programme that cells of several branches use in part. Default
+            fraction of the cells (at least 10 cells) is not flagged for its effective
+            parents, as a program that cells of several branches use in part. Default
             ``0.001``, as in the second filter of [`learn`][scdef.scDEF.learn]; ``None``
             disables it.
 
@@ -3127,7 +3127,7 @@ def set_technical_factors(
     #
     # `get_hierarchy` speaks *current* model names while `factor_obs` is keyed by
     # the names in place when diagnostics ran, so every name is resolved before
-    # use. Parents are visited bottom-up (by layer) so that a newly technical
+    # use. Parents are visited bottom-up (by layer) such that a newly technical
     # parent propagates to its own parent in the same pass.
     _propagate_flag_upwards(model, "technical", get_hierarchy(model, simplified=False))
 
@@ -3142,7 +3142,7 @@ def set_batch_technical_factors(
 
     Unlike [`set_technical_factors`][scdef.tl.set_technical_factors], this flag does **not** propagate up the
     tree and no factor is deleted. Batch-technical factors are layer-0 per-batch
-    views of a program that the parent layer already represents once, so that
+    views of a program that the parent layer already represents once, such that
     parent is the roll-up target and propagating the flag into it would throw
     away the very signal the roll-up depends on.
 
@@ -3272,13 +3272,13 @@ def factor_batch_correction(
     a program that the batch-corrected ``top_layer`` already represents once.
     This removes them from the layer-0 representation and writes the same
     correction as cell-level labels, so an embedding, a heatmap and a UMAP
-    colouring all describe one corrected view.
+    coloring all describe one corrected view.
 
     Flagged factors are grouped by their ``top_layer`` parent and handled by
     group size:
 
     - **Two or more flagged siblings** under one parent -- the per-batch halves
-      of a single program -- collapse into one merged column, labelled by
+      of a single program -- collapse into one merged column, labeled by
       joining the members with ``+`` in layer order (e.g. ``"L0_7+L0_14"``).
     - **A lone flagged factor** under a parent, with no flagged counterpart --
       a batch-skewed program with no opposite-batch half -- has nothing to merge
@@ -3484,7 +3484,7 @@ def _rollup_batch_factors(
     public API, because writing the labels without the matching score correction
     produces two views of the data that disagree.
 
-    Two columns are written. They are the **same partition** of cells, labelled
+    Two columns are written. They are the **same partition** of cells, labeled
     two ways:
 
     - ``f"{base_obs}_{key_added}"`` (default ``"L0_batch_corrected"``): flagged
@@ -3493,14 +3493,14 @@ def _rollup_batch_factors(
       parent's name -- matching [`factor_batch_correction`][scdef.tl.factor_batch_correction], which drops that
       factor's column outright. Every other cell keeps its ``base_obs`` label.
     - ``key_added`` (default ``"batch_corrected"``): every flagged cell is
-      labelled by its parent factor at ``top_layer`` instead; every other cell
+      labeled by its parent factor at ``top_layer`` instead; every other cell
       keeps its ``base_obs`` label.
 
     Args:
         model: scDEF model instance.
         flagged: current L0 factor names to roll up. Defaults to the factors
             marked ``batch_technical`` in ``factor_obs``.
-        key_added: name of the parent-labelled column; the sibling-labelled
+        key_added: name of the parent-labeled column; the sibling-labeled
             column is ``f"{base_obs}_{key_added}"``.
         base_obs: source hard-assignment column in ``adata.obs`` (default
             ``"L0"``, written by ``annotate_adata``).
@@ -3732,10 +3732,10 @@ def batch_structure_report(
 ) -> pd.DataFrame:
     """Describe *how* batch structure appears among the layer-0 factors.
 
-    Summarises the **shape** of that structure — how batch-skewed each L0 factor
+    Summarizes the **shape** of that structure — how batch-skewed each L0 factor
     is, whether it has an opposite-batch sibling under the same parent, whether
     it is confined to one branch or overlaid across several, and how separable
-    the batches are inside each branch — so that the analyst can decide what to
+    the batches are inside each branch — such that the analyst can decide what to
     filter, correct ([`factor_batch_correction`][scdef.tl.factor_batch_correction]) or keep.
 
     **Any fitted model with two layers works**, provided ``batch_key`` is a
@@ -3771,7 +3771,7 @@ def batch_structure_report(
     **Cell side and gene side.** Every column below except the last two is
     *cell*-side: it asks which cells score on a factor and how they are spread
     over batches. ``gene_scale_affinity`` is *gene*-side: it asks whether the
-    factor's gene programme is the one the reference fit's per-batch
+    factor's gene program is the one the reference fit's per-batch
     ``gene_scale`` absorbed, and never looks at a cell. A factor can be perfectly
     mixed across batches and still be built from exactly those genes, or the
     reverse, so the two are worth reading together.
@@ -3784,7 +3784,7 @@ def batch_structure_report(
        depends entirely on what the batch key encodes. On Kang CTRL/STIM the
        top-scoring factor is the interferon-response factor — the biology the
        experiment is about, which must be kept. On pbmcs2b (two runs of one
-       donor) the top-scoring factor is a stress/ambient programme — an artefact
+       donor) the top-scoring factor is a stress/ambient program — an artifact
        to remove. Identical statistic, opposite verdicts; only the experimental
        design settles it.
 
@@ -3798,10 +3798,10 @@ def batch_structure_report(
 
     - ``n_cells``: ``|S_k|``. Sums to ``n_obs`` over the frame. This is the only
       column that counts cells with a missing ``batch_key`` value; every
-      batch-derived column below is computed on the labelled cells alone.
+      batch-derived column below is computed on the labeled cells alone.
     - ``dom_batch``: modal batch of ``S_k`` (empty string if the factor has no
       cells with a batch label).
-    - ``frac_dom_batch``: fraction of the *batch-labelled* cells of ``S_k`` that
+    - ``frac_dom_batch``: fraction of the *batch-labeled* cells of ``S_k`` that
       lie in ``dom_batch``. Hard purity, with a floor at the largest batch prior
       and a ceiling of 1.
     - ``batch_purity_soft``: ``max_b mass_b / sum_b mass_b`` where
@@ -3825,7 +3825,7 @@ def batch_structure_report(
       on ``log1p(Z)``, standardized in-fold) for predicting batch from the L0
       scores of the cells in ``parent``'s branch. A **branch-level** quantity: it
       is identical for all children of a parent and cannot separate siblings.
-      ``NaN`` when the branch has fewer than ``min_group_cells`` labelled cells,
+      ``NaN`` when the branch has fewer than ``min_group_cells`` labeled cells,
       fewer than two batches, or a batch with fewer than 15 cells.
     - ``shape``: descriptive bucket, **geometry only, never cause**:
 
@@ -3881,7 +3881,7 @@ def batch_structure_report(
             the layer usually frozen by the decomposition). Above ``1`` the
             per-layer ``W`` slices are chained, as in
             [`factor_batch_correction`][scdef.tl.factor_batch_correction].
-        min_group_cells: minimum labelled cells in a branch before its
+        min_group_cells: minimum labeled cells in a branch before its
             ``batch_auc`` is estimated; smaller branches report ``NaN``.
         random_seed: seed for the cross-validation splits.
         reference: where the per-batch ``gene_scale`` contrast for the two
@@ -4113,7 +4113,7 @@ def batch_structure_report(
     result = pd.DataFrame(records, index=pd.Index(names, name=l0_name))[columns]
 
     # --- gene-side evidence, when the reference profile is available ---
-    # Everything above is cell-side. This asks whether a factor's gene programme
+    # Everything above is cell-side. This asks whether a factor's gene program
     # is the one the reference fit's per-batch `gene_scale` absorbed. It is
     # optional: a model decomposed before that profile was recorded, or a model
     # that never had a per-batch gene side, simply gets no such columns.
@@ -4718,7 +4718,7 @@ def get_global_signature(
 
 
 def get_biological_signature(model: "scDEF", top_genes: int = 10) -> List[str]:
-    """Gene signature of the top-layer factor — the programme every cell shares.
+    """Gene signature of the top-layer factor, the program shared by every cell.
 
     Looks up the cached confident signature of ``f"{top_layer_name}_0"``. Unlike
     [`get_technical_signature`][scdef.tl.get_technical_signature] and
@@ -4780,8 +4780,8 @@ def gsea(
     for all layers and stores per-layer results in ``adata.uns['factor_enrichments']``.
 
     Args:
-        model: fitted scDEF model with cached confident signatures — run
-            [`set_confident_signatures`][scdef.tl.set_confident_signatures] first.
+        model: fitted scDEF model with cached confident signatures (run
+            [`set_confident_signatures`][scdef.tl.set_confident_signatures] first).
         libs: Enrichr library names to fetch and test against. Fetching these
             requires network access; pass an empty sequence to run fully offline
             against ``custom_gene_sets`` alone.

@@ -82,13 +82,13 @@ def multilevel_paga(
 
     Args:
         model: fitted scDEF model.
-        neighbors_rep: ``adata.obsm`` representation the neighbourhood graph is built
+        neighbors_rep: ``adata.obsm`` representation the neighborhood graph is built
             from. Must match the cache, or it triggers a recompute.
         layers: layer indices to draw, coarsest first. Defaults to every layer with
             more than one factor.
         figsize: size of the whole figure, spanning all panels.
-        reuse_pos: carry each layer's layout into the next finer one, so groups stay
-            in comparable positions across panels.
+        reuse_pos: reuse the layout of each layer for the next finer one, such that groups
+            stay in comparable positions across panels.
         recompute: force PAGA to be recomputed even when the cache matches.
         fontsize: node label size.
         show: call ``plt.show()``. Set False to keep drawing on the current figure.
@@ -1004,11 +1004,11 @@ def path_embedding(
         score_key: prefix of the ``obsm`` matrices written by ``score_paths``.
             Defaults to ``paths_key``.
         basis: ``adata.obsm`` embedding to plot on, without the ``X_`` prefix.
-        min_affinity: hide cells whose affinity for the path falls below this, so the
-            plot shows only cells the path actually describes.
+        min_affinity: hide the cells with an affinity for the path below this, such that the
+            plot shows only the cells that the path describes.
         affinity_alpha_range: opacity range mapped from affinity, as
-            ``(min, max)`` — the low end keeps weakly-associated cells faintly
-            visible rather than invisible.
+            ``(min, max)``. The low end keeps weakly associated cells faintly
+            visible.
         cmap: colormap for path position.
         point_size: marker size for the plotted cells.
         show_background: draw the cells that are not on the path underneath, for
