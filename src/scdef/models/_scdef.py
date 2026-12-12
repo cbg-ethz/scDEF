@@ -90,13 +90,13 @@ class scDEF(object):
               ``batch_lib_sizes`` / ``batch_lib_ratio``, i.e. the per-batch Gamma prior that
               ``cell_scale`` shrinks toward, plus ``batch_indices_onehot``. This term is
               gene-*independent*, so it can only express sequencing depth, never a gene
-              programme.
+              program.
             * The **gene side** (this flag): ``gene_scale`` gets one row per batch, and
               ``gene_ratio`` / ``gene_ratio_init`` become per batch. This term is
               gene-*specific*, so it can and does absorb biology as well as technical
               differences.
 
-            ``True`` (default) is the historical behaviour. ``False`` keeps ``gene_scale`` a
+            ``True`` (default) is the historical behavior. ``False`` keeps ``gene_scale`` a
             single shared row of shape ``(1, n_genes)`` with the pooled count-derived prior,
             exactly as when no ``batch_key`` is given, while still fitting the per-batch
             ``cell_scale`` prior.
@@ -134,26 +134,26 @@ class scDEF(object):
         marginalize_alpha: if True, infer alpha from a variational posterior during training.
         cell_alpha_by_batch: if True, scale the prior strength of each cell by its library size
             over the median library size of its own batch, instead of over the median of all
-            cells, so that a batch sequenced to a different depth is held to the hierarchy as
+            cells, such that a batch sequenced to a different depth is held to the hierarchy as
             tightly as the others. Identical to the default with a single batch.
         likelihood: ``"negative_binomial"`` (default) or ``"poisson"``. The negative binomial has the mean of
-            the Poisson and an inverse dispersion theta per batch, shared by all genes, so that a gene's
-            information is bounded by about theta counts per cell: under the Poisson, the most abundant genes of
+            the Poisson and an inverse dispersion theta per batch, shared by all genes, such that the
+            information of a gene is bounded by about theta counts per cell: under the Poisson, the most abundant genes of
             deeply sequenced data otherwise take a factor each. The Poisson was the likelihood of scDEF up to
             version 0.8.
         nb_theta: the inverse dispersion of the negative binomial: ``"auto"`` (default) estimates it from the
-            data, one value per batch, from the abundant genes around each cell's local mean (see
+            data, one value per batch, from the abundant genes around the local mean of each cell (see
             [`NB_THETA_MIN_MEAN`][scdef.scDEF.NB_THETA_MIN_MEAN]); with no abundant gene it is 1e4, the Poisson
             limit. Or a positive number. It also sets the effective library from which ``alpha`` is derived.
             Experimental: a sequence with one positive value per batch (in the order of ``batches``) is used through
-            each cell's batch even when ``gene_scale`` is a single shared row (``batch_gene_scale=False``), and is
+            the batch of each cell even when ``gene_scale`` is a single shared row (``batch_gene_scale=False``), and is
             never learned; ``decompose_batch_effects(batch_dispersion=True)`` passes the reference's values this way.
         learn_nb_theta: if False (default), theta stays at its estimate. If True, it stays there during the first
             fit and is learned by maximum likelihood, one value per batch, in every later fit. A learned theta also
             absorbs the structure the factors have not explained, which in shallow data with many cell states can
             remove most of that structure; it is not recommended.
         nb_dispersion: ``"batch"`` (default): one inverse dispersion per batch, shared by all genes. ``"gene"``: one
-            per gene and batch, as the ``dispersion="gene-batch"`` of scVI, so that genes noisier than the others
+            per gene and batch, as the ``dispersion="gene-batch"`` of scVI, such that genes noisier than the others
             do not need factors of their own. With ``nb_theta="auto"`` each gene starts from its own moment estimate
             around the local means, shrunk towards the shared estimate in proportion to the information of the gene
             (see ``scDEF._nb_theta_genes``); with ``learn_nb_theta`` it is then learned, gene
@@ -245,8 +245,8 @@ class scDEF(object):
         self.batch_gene_scale = bool(batch_gene_scale)
 
         self.seed = seed
-        # How annotate_adata assigns cells at layers above 0: "tree" follows the hierarchy (a
-        # cell's cluster is the parent of its cluster one layer down); "argmax" takes each layer's
+        # How annotate_adata assigns cells at layers above 0: "tree" follows the hierarchy (the
+        # cluster of a cell at each layer is the parent of the cluster one layer down); "argmax" takes each layer's
         # largest weight independently.
         self.upper_assignment = "tree"
         # Set by decompose_batch_effects: the layer whose z is frozen as the corrected anchor.
@@ -609,9 +609,9 @@ class scDEF(object):
         layer_cpal: Optional[str] = "tab10",
         lightness_mult: Optional[float] = 0.15,
     ):
-        """Assign a colour palette to each layer's factors.
+        """Assign a color palette to each layer's factors.
 
-        Populates the per-layer colours the graph and UMAP plots use.
+        Populates the per-layer colors the graph and UMAP plots use.
         ``layer_cpal`` is a matplotlib colormap name (or one per layer) and
         ``lightness_mult`` spreads factors within a layer by lightness.
         """
@@ -737,7 +737,7 @@ class scDEF(object):
                 #       term is gene-independent, so it can only carry sequencing depth.
                 #   (b) the GENE side -- a gene_scale row per batch, via per-batch
                 #       gene_ratio / gene_ratio_init. This term is gene-specific, so it
-                #       can absorb biological programmes as well as technical ones.
+                #       can absorb biological programs as well as technical ones.
                 # (a) always runs with >= 2 batches; (b) is gated on `batch_gene_scale`.
                 use_batch_gene_scale = bool(getattr(self, "batch_gene_scale", True))
                 if self.n_batches > 1:
@@ -1215,7 +1215,7 @@ class scDEF(object):
         are their warm-start ``W`` composed down to the genes, and factors joined by a chain of pairs with a Pearson
         correlation of at least ``min_r`` form a group. That layer keeps every factor, and a new layer is inserted
         above it whose factors are the groups, with cell weights the sums of those of their members, ``W`` giving
-        each member its share of the total weight of the group and no other parent, and the weights of the root to
+        each member its fraction of the total weight of the group and no other parent, and the weights of the root to
         a group the sums of its weights to the members. Every other layer keeps its warm start. Nothing is inserted
         if every group is a single factor or if all factors form one group. Returns the new layer sizes,
         ``init_z``, ``init_w`` and the groups of more than one factor.
@@ -1560,14 +1560,14 @@ class scDEF(object):
 
         With ``nb_theta="auto"``: a method-of-moments estimate of a dispersion shared by the abundant genes (mean
         count at least [`NB_THETA_MIN_MEAN`][scdef.scDEF.NB_THETA_MIN_MEAN] per cell), phi = sum((x - mu)^2 - x) /
-        sum(mu^2), where mu is each cell's local mean: the library-scaled mean of its
-        [`NB_THETA_NEIGHBOURS`][scdef.scDEF.NB_THETA_NEIGHBOURS] nearest neighbours in ``adata.obsm["X_pca"]`` (the
-        cell excluded), among the cells of its gene-scale row. theta = 1 / phi for each row, or the pooled value for a
-        row with fewer than 100 cells. With no abundant gene the counts carry no measurable overdispersion and theta
-        is 1e4, where the negative binomial equals the Poisson for these counts. Local neighbourhoods are used because
+        sum(mu^2), where mu is the local mean of each cell: the library-scaled mean of the
+        [`NB_THETA_NEIGHBOURS`][scdef.scDEF.NB_THETA_NEIGHBOURS] nearest neighbors of the cell in ``adata.obsm["X_pca"]``
+        (the cell excluded), among the cells of the same gene-scale row. theta = 1 / phi for each row, or the pooled value for a
+        row with fewer than 100 cells. With no abundant gene the counts have no measurable overdispersion and theta
+        is 1e4, where the negative binomial equals the Poisson for these counts. Local neighborhoods are used because
         the variation left inside coarser groups includes cell states they do not resolve, which is structure, not
         noise; for the same reason theta is not learned by default (``learn_nb_theta``). Without ``X_pca``, a PCA of
-        the log-normalised counts is used.
+        the log-normalized counts is used.
         """
         if getattr(self, "_nb_theta_cache", None) is not None:
             return np.asarray(self._nb_theta_cache, dtype=float)
@@ -1613,11 +1613,11 @@ class scDEF(object):
         return self._nb_theta_cache
 
     def _nb_local_moments(self, genes: np.ndarray):
-        """The moments of the counts of ``genes`` around each cell's local mean, per gene-scale row: sum((x - mu)^2 -
+        """The moments of the counts of ``genes`` around the local mean of each cell, per gene-scale row: sum((x - mu)^2 -
         x) and sum(mu^2) over the cells of the row (two arrays of rows by genes), and the number of cells of each row.
-        mu is the library-scaled mean of the cell's [`NB_THETA_NEIGHBOURS`][scdef.scDEF.NB_THETA_NEIGHBOURS] nearest
-        neighbours in ``adata.obsm["X_pca"]`` among the cells of its row (the cell excluded); without ``X_pca``, a PCA
-        of the log-normalised counts is used. A row with fewer than three cells gets zeros.
+        mu is the library-scaled mean of the [`NB_THETA_NEIGHBOURS`][scdef.scDEF.NB_THETA_NEIGHBOURS] nearest
+        neighbors of the cell in ``adata.obsm["X_pca"]`` among the cells of the same row (the cell excluded); without ``X_pca``, a PCA
+        of the log-normalized counts is used. A row with fewer than three cells gets zeros.
         """
         import scipy.sparse as sps
         from sklearn.neighbors import NearestNeighbors
@@ -1676,7 +1676,7 @@ class scDEF(object):
         With ``nb_theta="auto"``: phi_g = (sum((x - mu)^2 - x) + w phi) / (sum(mu^2) + w) over the cells of the row,
         with mu the local means of [`_nb_local_moments`][scdef.scDEF._nb_local_moments], phi the shared dispersion
         of the row ([`_nb_theta_rows`][scdef.scDEF._nb_theta_rows]) and w the number of cells of the row times
-        [`NB_THETA_GENE_PRIOR_MEAN`][scdef.scDEF.NB_THETA_GENE_PRIOR_MEAN] squared, so that genes with few counts
+        [`NB_THETA_GENE_PRIOR_MEAN`][scdef.scDEF.NB_THETA_GENE_PRIOR_MEAN] squared, such that genes with few counts
         keep about the shared value. theta_g = 1 / phi_g, clipped to [1e-2, 1e4]. A row with fewer than 100 cells
         uses the moments pooled over rows. With a given ``nb_theta``, every gene starts from it.
         """
@@ -1712,7 +1712,7 @@ class scDEF(object):
         return self._nb_theta_gene_cache
 
     def _nb_theta_per_batch(self) -> bool:
-        """Whether theta was given as one value per batch (experimental): used through the cell's batch
+        """Whether theta was given as one value per batch (experimental): used through the batch of each cell
         (``batch_indices_onehot``) rather than through the ``gene_scale`` rows, and never learned.
         """
         return isinstance(getattr(self, "nb_theta", None), (list, tuple, np.ndarray))
@@ -1731,8 +1731,8 @@ class scDEF(object):
 
     def _information_lib_sizes(self) -> np.ndarray:
         """The information of each cell that sets ``alpha``: the library size under the Poisson, and the effective
-        library sum_g x theta / (x + theta) under the negative binomial, which equals the library size as theta
-        grows."""
+        library sum_g x theta / (x + theta) under the negative binomial, which approaches the library size for
+        large theta."""
         lib = np.asarray(self.batch_lib_sizes, dtype=float)
         if getattr(self, "likelihood", "poisson") == "negative_binomial":
             onehot = np.asarray(self._nb_theta_onehot())
@@ -1902,8 +1902,8 @@ class scDEF(object):
 
     def _brd_exception_threshold(self, brd_exceptional, brd, reference) -> float:
         """The BRD above which a layer-0 factor without a clear parent is kept: a number, or ``"tree_median"``,
-        the median BRD of the factors that fit the tree (``reference``), so that the exception keeps factors at
-        least as gene-specific as a typical node of the tree whatever the scale of the BRD.
+        the median BRD of the factors that fit the tree (``reference``), such that the exception keeps factors at
+        least as gene-specific as a typical node of the tree independently of the scale of the BRD.
         """
         if isinstance(brd_exceptional, str):
             if brd_exceptional != "tree_median":
@@ -1934,9 +1934,9 @@ class scDEF(object):
         Factors must clear ``brd_min`` and ``ard_min``, and either
         ``clarity_min`` or ``n_eff_parents_max`` depending on which hierarchy
         diagnostics are available; ``brd_exceptional`` keeps a high-relevance
-        factor regardless. The criteria have the meaning of the arguments of the same names of
+        factor that fails these criteria. The criteria have the meaning of the arguments of the same names of
         [`filter_factors`][scdef.scDEF.filter_factors]; ``min_cells`` is the smallest number of
-        cells assigned to a layer-0 factor (by its largest normalised weight), where a value below 1
+        cells assigned to a layer-0 factor (by its largest normalized weight), where a value below 1
         is a fraction of all cells, and at least 10 cells.
 
         Returns:
@@ -2014,7 +2014,7 @@ class scDEF(object):
                 tree_ok = avg_neff <= float(n_eff_parents_max)
                 fits_tree = tree_ok.copy()
                 if programme_cells_max is not None:
-                    # a factor that is the largest part of almost no cell is a programme, not a population, and
+                    # a factor that is the largest part of almost no cell is a program, not a population, and
                     # may be shared across branches: it does not need a single clear parent
                     prog_max = (
                         max(10.0, float(programme_cells_max) * self.n_cells)
@@ -2084,9 +2084,9 @@ class scDEF(object):
 
         Called by [`fit`][scdef.scDEF.fit] on the first pass. Each ``init_*`` argument
         supplies a warm start for the corresponding quantity instead of drawing
-        from the prior — this is how [`scdef.from_reference`][scdef.from_reference] and
-        [`scdef.decompose_batch_effects`][scdef.decompose_batch_effects] carry a fitted hierarchy into a
-        new model.
+        from the prior, as [`scdef.from_reference`][scdef.from_reference] and
+        [`scdef.decompose_batch_effects`][scdef.decompose_batch_effects] do to start a new model from a
+        fitted hierarchy.
         """
         rngs = random.split(random.PRNGKey(self.seed), self.n_layers)
         init_z_provided = init_z is not None
@@ -2657,7 +2657,7 @@ class scDEF(object):
     ):
         """Re-initialize the layer-0 factors, splitting mixture factors.
 
-        Factors that mix several programmes are identified (or supplied via
+        Factors that mix several programs are identified (or supplied via
         ``mixture_factors``) and re-seeded, so a further fit can resolve them
         into separate factors instead of leaving them blended.
         """
@@ -2998,7 +2998,7 @@ class scDEF(object):
             if not getattr(self, "_nb_learn_theta", False):
                 log_theta = jax.lax.stop_gradient(log_theta)
             if self._nb_theta_per_batch():
-                # experimental: one fixed theta per batch through the cell's batch, with a shared gene_scale
+                # experimental: one fixed theta per batch through the batch of each cell, with a shared gene_scale
                 th_b = jnp.asarray(self._nb_theta_rows(), dtype=log_theta.dtype)
                 theta = self.batch_indices_onehot[indices].dot(th_b)[
                     :, None
@@ -3286,9 +3286,9 @@ class scDEF(object):
                 Defaults to ``None``, meaning **use it when it applies**: it is
                 enabled unless ``nmf_init`` is set or ``pca_key`` is absent from
                 ``adata.obsm``, in which case the default initialization is used
-                and the reason is logged. Pass ``True`` to require it — that
-                raises if the PCA embedding is missing rather than falling back —
-                or ``False`` to switch it off. Ignored on a refit either way,
+                and the reason is logged. Pass ``True`` to require it, which
+                raises an error if the PCA embedding is missing instead of falling
+                back, or ``False`` to switch it off. Ignored on a refit either way,
                 which warm-starts from the previous posterior.
             pca_key: ``adata.obsm`` key for PCA coordinates used for KMeans L0
                 clustering and the centroid dendrogram (default ``"X_pca"``).
@@ -3302,8 +3302,8 @@ class scDEF(object):
                 cell mass across factors: lower values explore more factors per cell.
                 If ``None`` (default), ``10`` with the hierarchical init, which
                 keeps the initial ``z`` close to its cluster labels, and otherwise
-                ``min(0.5, alpha / 10)`` — 10% of the prior concentration, capped at
-                0.5; with the default, layers above 0 use at least 10 and the root
+                ``min(0.5, alpha / 10)``, which is 10% of the prior concentration
+                capped at 0.5; with the default, layers above 0 use at least 10 and the root
                 at least 100. An explicit float is used at every layer.
             n_rounds: number of rounds to run the optimization.
             pretraining: whether to run ``pretrain`` before standard fit.
@@ -3379,7 +3379,7 @@ class scDEF(object):
                   variational parameters; ``local_lr`` (default ``0.01``) for
                   the per-cell ones.
                 * ``batch_size`` (default ``"auto"``): cells per minibatch; ``"auto"`` is 256,
-                  or more for data sets with more than 23,040 cells, so that an epoch has at most
+                  or more for data sets with more than 23,040 cells, such that an epoch has at most
                   [`MAX_STEPS_PER_EPOCH`][scdef.scDEF.MAX_STEPS_PER_EPOCH] minibatches.
                 * ``num_samples`` (default ``100``): Monte Carlo samples used
                   for the gradient estimate. Lower is faster and noisier.
@@ -3399,12 +3399,12 @@ class scDEF(object):
                 * ``filter`` (default ``True`` on the first fit, ``False`` on a
                   refit): prune the **upper** layers at the end of the fit, via
                   ``filter_factors(upper_only=True)``. A refit leaves its upper
-                  layers whole so that the filter applied after it judges the
+                  layers whole such that the filter applied after it judges the
                   layer-0 factors against every upper factor of the refit; filter
-                  after a refit before analysing the model (some upper factors
-                  may hold no cells until then). Layer 0 is deliberately left intact — filtering it is a
+                  after a refit before analyzing the model (some upper factors
+                  may hold no cells until then). Layer 0 is left intact, as filtering it is a
                   separate, explicit step
-                  ([`filter_factors`][scdef.tl.filter_factors]), so that the thresholds
+                  ([`filter_factors`][scdef.tl.filter_factors]), such that the thresholds
                   can be chosen from the diagnostics. Has no effect when
                   ``use_brd=False``.
                 * ``annotate`` (default ``True``): write the cell scores and
@@ -3427,7 +3427,7 @@ class scDEF(object):
             and not getattr(self, "_nb_learn_theta", False)
             and not self._nb_theta_per_batch()
         ):
-            # theta was held at its initial value in the first fit, so that the factors formed; from now on it is
+            # theta was held at its initial value in the first fit, such that the factors formed; from now on it is
             # learned. The training step is traced again.
             self._nb_learn_theta = True
             self._learn_jit_cache = None
@@ -3878,8 +3878,8 @@ class scDEF(object):
 
         These are the steps used for every data set in the scDEF paper (Methods, "Filtering factors"):
 
-        1. fit from the hierarchical initialisation, which needs a PCA in ``adata.obsm`` (``fit()``'s
-           ``pca_key``, ``"X_pca"`` by default); without one, the fit starts from the default initialisation
+        1. fit from the hierarchical initialization, which needs a PCA in ``adata.obsm`` (``fit()``'s
+           ``pca_key``, ``"X_pca"`` by default); without one, the fit starts from the default initialization
            and logs that it did, as [`fit`][scdef.scDEF.fit] does;
         2. filter: keep the layer-0 factors whose BRD is at least 1, removing only those with an average
            effective number of parents above 10.1 (the second fit re-learns the hierarchy), and the upper-layer
@@ -3887,14 +3887,14 @@ class scDEF(object):
         3. fit again from the kept factors;
         4. filter again, judging the layer-0 factors against every upper factor of the second fit: BRD at least
            1 and an average effective number of parents of at most 1.5, or a BRD of at least the median BRD of the
-           factors that pass both, or the largest weight of fewer than 0.1% of the cells (a programme); upper-layer
+           factors that pass both, or the largest weight of fewer than 0.1% of the cells (a program); upper-layer
            factors need at least one cell.
 
         Both filters are [`scd.tl.filter`][scdef.tl.filter], so the diagnostics and signatures are refreshed
         after each, with the model's ``batch_key``. Each step can also be run by hand, as the "Getting started"
         tutorial does.
 
-        The paper fits every data set from five random initialisations and keeps the model with the lowest
+        The paper fits every data set from five random initializations and keeps the model with the lowest
         [`final_loss`][scdef.scDEF.final_loss]::
 
             models = [scd.scDEF(adata, counts_layer="counts", seed=s).learn() for s in [42, 1, 2, 3, 4]]
@@ -3907,8 +3907,8 @@ class scDEF(object):
             second_filter: arguments that replace those of the second filter
                 ([`LEARN_SECOND_FILTER`][scdef.scDEF.LEARN_SECOND_FILTER]).
             **fit_kwargs: passed to both fits; ``hierarchical_init`` defaults to ``None``, as in
-                [`fit`][scdef.scDEF.fit]: the hierarchical initialisation when the PCA is there, and the
-                default initialisation otherwise. Pass ``hierarchical_init=True`` to raise an error instead
+                [`fit`][scdef.scDEF.fit]: the hierarchical initialization when the PCA is there, and the
+                default initialization otherwise. Pass ``hierarchical_init=True`` to raise an error instead
                 when the PCA is missing. The second fit warm-starts from the first, so it receives ``None``,
                 which keeps the same initial concentration.
 
@@ -3920,7 +3920,7 @@ class scDEF(object):
         fit_kwargs.setdefault("hierarchical_init", None)
         self.fit(**fit_kwargs)
         if getattr(self, "elbos", None) and not np.isfinite(self.final_loss()):
-            # A diverged fit cannot be filtered or refitted; stop here so that it is not taken for a fit.
+            # A diverged fit cannot be filtered or refitted; stop here such that it is not taken for a fit.
             self.logger.warning(
                 "learn(): the first fit diverged (non-finite loss); stopping before filtering."
             )
@@ -3944,7 +3944,7 @@ class scDEF(object):
     def final_loss(self, n_iter: int = 100) -> float:
         """The mean loss (negative ELBO) over the last ``n_iter`` iterations of the latest fit.
 
-        The criterion the paper uses to keep the best of several initialisations (see
+        The criterion the paper uses to keep the best of several initializations (see
         [`learn`][scdef.scDEF.learn]).
 
         Args:
@@ -4096,13 +4096,12 @@ class scDEF(object):
     ):
         """Cached JIT-compiled *fused* update steps for `_learn`.
 
-        Previously only the gradient was jitted, so `optimizer.update`,
-        `optax.apply_updates` and the parameter clipping were dispatched from
-        Python one operation at a time and the device sat idle between them.
-        Fusing the whole step -- gradient, optimizer, apply, clip -- into a single
-        `jit` lets XLA schedule it as one program. The arithmetic, the update
-        order and the RNG stream are untouched, so results are unchanged up to
-        the reassociation XLA is already free to do inside the gradient.
+        The whole step (the gradient, `optimizer.update`, `optax.apply_updates`
+        and the parameter clipping) is compiled as a single `jit`, such that XLA
+        schedules it as one program and the device does not wait for Python
+        between operations. The arithmetic, the update order and the RNG stream
+        are those of the separate operations, so results differ at most by the
+        reassociation XLA may do inside the gradient.
 
         Cached on the instance because these closures capture values that `jit`
         cannot see change between calls: both learning rates (baked into the
@@ -4232,7 +4231,7 @@ class scDEF(object):
                 # snap each W slot back every step. Optimizer state is reset
                 # at the start of each `_learn` call, so this is contained.
                 # `freeze_w` is a Python bool, so this branch is resolved when
-                # the step is traced -- which is why it is part of the cache key.
+                # the step is traced, which is why it is part of the cache key.
                 global_params_new = list(global_params_new)
                 for i in range(w_param_start, w_param_end):
                     global_params_new[i] = global_params[i]
@@ -4468,9 +4467,8 @@ class scDEF(object):
         # --- Initialize optimizers and the fused update steps ---
 
         # The whole per-minibatch step (gradient -> optimizer -> apply -> clip) is
-        # compiled as one jit'd function and cached on the instance. Previously
-        # only the gradient was jitted and the rest dispatched op-by-op from
-        # Python, which left the device idle between operations.
+        # compiled as one jit'd function and cached on the instance, such that
+        # the device does not wait for Python between operations.
         (
             local_optimizer,
             global_optimizer,
@@ -4931,8 +4929,8 @@ class scDEF(object):
                 Default ``None`` (disabled). A distinct small population without close relatives can have a very
                 sparse factor without a clear parent.
             programme_cells_max: if set, a layer-0 factor that is the largest part of fewer than this many cells
-                (a fraction of all cells if below 1, and at least 10 cells) is a gene programme rather than a
-                population, and is kept without a clear parent, since a programme may be shared across branches
+                (a fraction of all cells if below 1, and at least 10 cells) is a gene program rather than a
+                population, and is kept without a clear parent, since a program may be shared across branches
                 (the second filter of [`learn`][scdef.scDEF.learn] uses 0.001). Default ``None`` (disabled).
             local_l0_scores: if True, filter by ``clarity_score_01 >= clarity_min``; if
                 False and ``avg_n_eff_parents`` exists, filter by ``n_eff_parents_max``.
@@ -5099,7 +5097,7 @@ class scDEF(object):
 
         The rebuild is sourced from ``adata.uns['factor_obs_full']`` when
         available (the complete snapshot written by
-        ``scdef.tools.factor_diagnostics``), so that re-filtering with
+        ``scdef.tools.factor_diagnostics``), such that re-filtering with
         looser thresholds can restore rows for factors that had been
         previously dropped from the live view. Falls back to the current
         ``factor_obs`` if the full snapshot is not present.
@@ -5190,8 +5188,8 @@ class scDEF(object):
         ``uns['<layer>_signatures']`` in scanpy's ``rank_genes_groups`` format.
 
         Above layer 0 the hard assignment follows the hierarchy by default
-        (``self.upper_assignment = "tree"``): a cell's cluster at layer ``l`` is the
-        parent, by largest ``W`` weight, of its cluster at layer ``l - 1``, so the
+        (``self.upper_assignment = "tree"``): the cluster of a cell at layer ``l`` is the
+        parent, by largest ``W`` weight, of the cluster of the cell at layer ``l - 1``, so the
         clusters agree with the tree ``make_graph`` draws. In a model made by
         ``decompose_batch_effects``, the anchor layer (``top_layer``, whose ``z`` is
         frozen as the corrected view) uses that frozen ``z`` instead, and the tree is

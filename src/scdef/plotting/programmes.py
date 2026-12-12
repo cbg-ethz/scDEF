@@ -1,5 +1,5 @@
-"""The parts-based representation of cells with the hierarchy: which programmes each population uses, and where
-those programmes sit in the tree."""
+"""The parts-based representation of cells with the hierarchy: which programs each population uses, and where
+those programs are in the tree."""
 
 import itertools
 from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Union
@@ -25,7 +25,7 @@ _SEP = "\x1f"  # joins the values of several groupby columns into one population
 
 
 def _shares(model, layer: int) -> pd.DataFrame:
-    """Normalised weights (each cell sums to 1 over the kept factors) of ``layer``."""
+    """Normalized weights (each cell sums to 1 over the kept factors) of ``layer``."""
     key = f"X_{model.layer_names[layer]}_probs"
     if key not in model.adata.obsm:
         model.annotate_adata()
@@ -39,7 +39,7 @@ def _shares(model, layer: int) -> pd.DataFrame:
 
 def _parent_weights(model, layer: int) -> pd.DataFrame:
     """Parents x children of ``layer``: the posterior mean weights between kept factors, each child's column
-    normalised to sum to 1."""
+    normalized to sum to 1."""
     up = np.asarray(model.factor_lists[layer], int)
     lo = np.asarray(model.factor_lists[layer - 1], int)
     W = np.asarray(model.pmeans[f"{model.layer_names[layer]}W"])[np.ix_(up, lo)]
@@ -60,7 +60,7 @@ def _drawn_cells(
     balance_by: Optional[str],
     layer: int = 0,
 ):
-    """The cells shown for each population, their normalised weights at ``layer`` and labels, and the mean weights
+    """The cells shown for each population, their normalized weights at ``layer`` and labels, and the mean weights
     of each population (each value of ``balance_by`` counting equally when it is given).
     """
     obs = model.adata.obs
@@ -132,7 +132,7 @@ def _group_colors(model, groupby: str, groups: Sequence[str]) -> Dict[str, str]:
     return {g: matplotlib.colors.to_hex(cmap(i % cmap.N)) for i, g in enumerate(groups)}
 
 
-# matplotlib scales a custom marker so that its largest absolute vertex is 0.5: a wedge whose arc reaches none of 0, 90,
+# matplotlib scales a custom marker such that its largest absolute vertex is 0.5: a wedge whose arc reaches none of 0, 90,
 # 180 and 270 degrees would come out larger than the circle (by up to 1.41 times) and cross its outline. Four move-to
 # points on the unit circle, which draw nothing, give every wedge the same scale.
 _PIE_ANCHORS = np.array([[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]])
@@ -292,7 +292,7 @@ def _words(
     halo=False,
 ):
     """A label of factor names and genes as a row of words, the factor names upright and the genes in italics, each
-    gene in its colour in ``gene_colors`` (others in ``color``), aligned at ``xy`` like a text with ``box_alignment``
+    gene in its color in ``gene_colors`` (others in ``color``), aligned at ``xy`` like a text with ``box_alignment``
     (fractions of its width and height) and moved by ``offset`` points: one space between genes, two after the factor
     names, as in the plain labels. With ``halo``, the words have a white outline, to stay legible over edges.
     """
@@ -382,19 +382,19 @@ def programmes(
     node_label_halo: bool = False,
     node_label_placement: str = "alternate",
 ) -> Optional[matplotlib.figure.Figure]:
-    """The parts-based representation of the cells, with the hierarchy of the programmes they use.
+    """The parts-based representation of the cells, with the hierarchy of the programs they use.
 
     Three aligned panels, one row per factor of ``layer`` (layer 0 by default):
 
     - left: the hierarchy above the shown factors, up to ``top_layer``. Each node is a pie of how much each
-      population uses it (its mean normalised weight per population, normalised over the populations), and each
+      population uses it (its mean normalized weight per population, normalized over the populations), and each
       edge joins a factor to a parent that holds at least ``edge_threshold`` of its parent weights (the strongest
-      parent always). A programme shared by two populations sits under their common ancestor, or has edges to both
+      parent always). A program shared by two populations is under their common ancestor, or has edges to both
       branches;
-    - middle: the normalised weights of the cells at ``layer`` (each cell's weights sum to 1), cells grouped by
+    - middle: the normalized weights of the cells at ``layer`` (the weights of each cell sum to 1), cells grouped by
       population and ordered within a population by their largest factor (in the order of the rows), then by its
       weight: the parts each cell is made of;
-    - right (``show_means``): the mean normalised weight of each factor in each population.
+    - right (``show_means``): the mean normalized weight of each factor in each population.
 
     The rows are the factors that a population uses with a mean of at least ``min_share``, or that are the
     largest part of at least ``min_frac`` of the cells shown (or the ``factors`` given), in the depth-first order of
@@ -404,23 +404,23 @@ def programmes(
         model: a fitted scDEF model.
         groupby: column of ``model.adata.obs`` with the populations (cell types, conditions, batches), or several
             columns (for example ``["cell_type", "batch"]``): the populations are then their combinations, ordered by
-            the first column and then by the next, and each column has its own colour strip above the cell weights,
-            in its own colours (``adata.uns[f"{column}_colors"]`` when it matches the categories).
+            the first column and then by the next, and each column has its own color strip above the cell weights,
+            in its own colors (``adata.uns[f"{column}_colors"]`` when it matches the categories).
         groups: populations to show (default: all, in the order of the categories); with several ``groupby``
             columns, one list of values per column (or None for all of its values).
         top_layer: highest layer of the graph (default: three layers above ``layer``, at most the layer below the
             top layer).
         min_share: smallest mean weight with which a population must use a factor for it to be shown.
-        min_frac: smallest share of the shown cells whose largest factor it is for a factor to be shown.
-        edge_threshold: smallest child-normalised weight of a second parent for its edge to be drawn.
+        min_frac: smallest fraction of the shown cells whose largest factor it is for a factor to be shown.
+        edge_threshold: smallest child-normalized weight of a second parent for its edge to be drawn.
         max_cells_per_group: at most this many cells of each population are shown, drawn at random (None for all).
         n_genes: number of top genes in the row and node labels.
-        vmax: upper limit of the colour scale of the weights (default: the 99th percentile of the shown weights).
+        vmax: upper limit of the color scale of the weights (default: the 99th percentile of the shown weights).
         figsize: figure size (default from the number of rows).
         fontsize: base font size.
         seed: seed of the subsampling of cells.
-        sort_groups: if True (default), the populations are ordered by the place in the tree of the programmes they
-            use (the row of their most used programme, then the mean row of their use), so that populations that
+        sort_groups: if True (default), the populations are ordered by the place in the tree of the programs they
+            use (the row of their most used program, then the mean row of their use), such that populations that
             share branches are next to each other; if False, they keep the order of ``groups``.
         balance_by: column of ``model.adata.obs`` (for example the donor or the patient) whose values count equally
             in each population: the same number of cells is drawn from each value (``max_cells_per_group`` divided
@@ -428,21 +428,21 @@ def programmes(
             weights of a population are the means over its values of their mean weights. Use it to compare
             conditions when the donors contribute different numbers of cells to each condition.
         factors: factors of ``layer`` to show, in place of those selected by ``min_share`` and ``min_frac`` (for
-            example programmes that are a small part of every cell but change between conditions).
+            example programs that are a small part of every cell but change between conditions).
         layer: the layer whose factors are the rows (default 0). An upper layer shows how populations use the groups
-            of programmes, which are shared more widely than the layer-0 programmes, for example across patients
-            whose layer-0 programmes are their own.
+            of programs, which are shared more widely than the layer-0 programs, for example across patients
+            whose layer-0 programs are their own.
         place_parents: how the graph places a factor of an upper layer: ``"edges"`` (default) at the mean height of
             all its children joined by an edge, weighted by the edges; ``"tree"`` at the mean height of the children
             whose strongest parent it is and that are the largest factor of at least one cell (else of all the
-            children whose strongest parent it is, else of all its children), so that factors whose parent weights
-            are spread over several lineages, or that are the largest factor of no cell (programmes, often drawn below
+            children whose strongest parent it is, else of all its children), such that factors whose parent weights
+            are spread over several lineages, or that are the largest factor of no cell (programs, often drawn below
             the populations), do not pull their parents away from the populations they hold. The edges drawn are the
             same.
         show: whether to show the figure.
         save: path to save the figure to.
         fig: draw into this figure, in ``subplot_spec`` (for example one panel of a multi-panel figure), instead of
-            a new figure; the colour bar is then drawn below the cell weights, and ``show`` and ``save`` apply to
+            a new figure; the color bar is then drawn below the cell weights, and ``show`` and ``save`` apply to
             ``fig``.
         subplot_spec: the part of ``fig`` to draw into (a ``SubplotSpec``), with ``fig``.
         pie_size: marker size of the pies of the upper layers (the layer-0 pies are 0.7 of it).
@@ -451,36 +451,36 @@ def programmes(
         node_labels: labels of the nodes of the upper layers: ``"both"`` (default) the factor above the node and up to
             two top genes below it, ``"genes"`` only the genes, ``"names"`` only the factor, ``"none"`` no labels (for
             a crowded graph).
-        colorbar_label: label of the colour bar of the cell weights (default: the layer's weight of the cell,
-            normalised); drawn to the left of the bar when ``fig`` is given.
-        pie_by: column of ``model.adata.obs`` by which the pies of the graph are split, in its own colours: the mean
-            normalised weight of the shown cells of each of its values on the factor, normalised over the values
+        colorbar_label: label of the color bar of the cell weights (default: the layer's weight of the cell,
+            normalized); drawn to the left of the bar when ``fig`` is given.
+        pie_by: column of ``model.adata.obs`` by which the pies of the graph are split, in its own colors: the mean
+            normalized weight of the shown cells of each of its values on the factor, normalized over the values
             (default: the populations with one ``groupby`` column, the first column with several). For example the
             batch, to show which factors one batch uses more than the other.
         legend: whether to draw the legend of the populations (with several ``groupby`` columns, one per column).
         show_means: whether to draw the panel of the mean weights on the right.
-        strip_labels: labels written to the left of the colour strips, one per ``groupby`` column and then one per
+        strip_labels: labels written to the left of the color strips, one per ``groupby`` column and then one per
             ``annotate`` column (default: none with one strip, the column names with several).
-        annotate: columns of ``model.adata.obs`` drawn as further colour strips below those of ``groupby``, each cell
-            in the colour of its value, without grouping the cells by them (for example the patient and the sampling
+        annotate: columns of ``model.adata.obs`` drawn as further color strips below those of ``groupby``, each cell
+            in the color of its value, without grouping the cells by them (for example the patient and the sampling
             site of cells grouped by condition).
         sort_cells_by: columns of ``model.adata.obs`` by which the cells of a population that share their largest
             factor are ordered (in the order of the categories), before their weight on it; for example the patient,
-            so that the patients that use each factor show as contiguous stretches of the ``annotate`` strips.
+            such that the patients that use each factor show as contiguous stretches of the ``annotate`` strips.
             Only with ``cell_order="factor"``.
         cell_order: how the cells of a population are ordered: ``"factor"`` (default) by their largest shown factor,
             in the order of the rows, then by its weight; ``"cluster"`` by the leaves of a hierarchical clustering of
-            their normalised weights on all factors of ``layer`` (Ward linkage with optimal leaf ordering), so that
+            their normalized weights on all factors of ``layer`` (Ward linkage with optimal leaf ordering), such that
             cells with similar weights are next to each other whichever factor is their largest.
-        gene_colors: colours of genes, by name, wherever they appear in the labels of the rows and of the nodes (for
-            example the interferon-stimulated genes in the colour in which another panel marks them); the other genes
-            keep the colour of their label. The row labels are then drawn word by word, the factor names upright.
+        gene_colors: colors of genes, by name, wherever they appear in the labels of the rows and of the nodes (for
+            example the interferon-stimulated genes in the color in which another panel marks them); the other genes
+            keep the color of their label. The row labels are then drawn word by word, the factor names upright.
         node_fontsize: font size of the gene labels of the nodes of the graph (default: ``fontsize`` - 1.8).
         node_genes: number of top genes in the label of a node of the graph (default: two if they are short, else one).
         repeat_node_labels: if False, a node whose gene label is the same as that of its strongest parent in the graph
-            is not labelled, so that a programme that keeps its top genes over several layers is labelled once, at its
+            is not labeled, such that a program that keeps its top genes over several layers is labeled once, at its
             highest node.
-        node_label_halo: whether the gene labels of the nodes have a white outline, so that they stay legible where
+        node_label_halo: whether the gene labels of the nodes have a white outline, such that they stay legible where
             they cross an edge.
         node_label_placement: ``"alternate"`` (default) puts the gene labels of every other layer above its nodes and
             the others below; ``"clear"`` puts each label at the place around its node (below, above, beside, or
@@ -721,7 +721,7 @@ def programmes(
     )
     ax.set_yticks(range(nrow))
     if gene_colors:
-        # each label as a row of words, so that each gene can have its own colour, where the tick label would be
+        # each label as a row of words, such that each gene can have its own color, where the tick label would be
         ax.set_yticklabels([""] * nrow)
         to_row = matplotlib.transforms.blended_transform_factory(
             ax.transAxes, ax.transData
@@ -729,7 +729,7 @@ def programmes(
         ink = plt.rcParams["ytick.labelcolor"]
         ink = (
             plt.rcParams["ytick.color"] if ink == "inherit" else ink
-        )  # the colour of the plain labels
+        )  # the color of the plain labels
         for r, f in enumerate(rows):
             _words(
                 ax,
@@ -875,7 +875,7 @@ def programmes(
                     placed_by_own.add(u)
                 ch = [(c, w) for c, w in own if c in held] or own or ch
             y[u] = sum(w * y[c] for c, w in ch) / sum(w for _, w in ch)
-        # within half a row, a factor placed by the children it is the strongest parent of comes first, so that a
+        # within half a row, a factor placed by the children it is the strongest parent of comes first, such that a
         # factor placed by the children of others does not push it away from its own
         order = sorted(
             shown[k],
@@ -941,8 +941,8 @@ def programmes(
                         va="bottom",
                     )
                 if node_labels in ("both", "genes"):
-                    # with the genes alone, every other layer has them above its nodes, so that the labels of
-                    # neighbouring layers do not run into each other
+                    # with the genes alone, every other layer has them above its nodes, such that the labels of
+                    # neighboring layers do not run into each other
                     above = node_labels == "genes" and (k - layer) % 2 == 0
                     words = _node_words(f)
                     if not repeat_node_labels and k < top_layer:
@@ -999,7 +999,7 @@ def programmes(
     if show_means:  # mean use per population
         bx = fig.add_subplot(gs[1, 3], sharey=ax)
         h = 0.8 / len(groups)
-        # with several groupby columns, each bar has the colour of its value of the first column
+        # with several groupby columns, each bar has the color of its value of the first column
         bar_colors = (
             colors
             if colors is not None

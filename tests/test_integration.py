@@ -108,7 +108,7 @@ def test_scdef():
     model.logger.info(model.factor_lists)
 
     model.fit(n_epoch=10)
-    # a refit leaves its upper layers unfiltered: filter before analysing the model, as learn() does
+    # a refit leaves its upper layers unfiltered: filter before analyzing the model, as learn() does
     model.filter_factors(brd_min=1.0, min_cells_lower=0)
 
     lr_batch = scd.tl.get_batch_specific_genes_from_gene_scale(model)

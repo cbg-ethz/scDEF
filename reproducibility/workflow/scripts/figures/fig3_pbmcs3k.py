@@ -1,13 +1,13 @@
-"""Figure 3 (fig3_pbmcs3k): the 3k PBMC programmes, their hierarchy and a path through a shared ancestor.
+"""Figure 3 (fig3_pbmcs3k): the 3k PBMC programs, their hierarchy and a path through a shared ancestor.
 
-(A) layers 0 to show_layers - 1 of the kept model, nodes split by annotated cell type and sized by cells, labelled with
+(A) layers 0 to show_layers - 1 of the kept model, nodes split by annotated cell type and sized by cells, labeled with
     the top genes of their signature, the path of (B, C) in black;
 (B) the cells on the path (affinity >= min_affinity) ordered by their position along it: cell type, the factors' scores
     and the top signature genes of each factor not shown above it, smoothed and scaled to [0, 1] per row;
 (C) position along the path against diffusion pseudotime for the cells of the two end labels.
 The replication in other PBMC data sets is not drawn; its numbers are written to the numbers file: the matched
-layer-0 programmes whose parents also match (rule factor_evals_replicate; replication.median_parents_match, with the
-chance baseline replication.median_chance) and the programmes with a counterpart (replication.median_with_counterpart),
+layer-0 programs whose parents also match (rule factor_evals_replicate; replication.median_parents_match, with the
+chance baseline replication.median_chance) and the programs with a counterpart (replication.median_with_counterpart),
 where the coarse layers of scDEF against the single level of the other methods mix resolution with replication.
 """
 import os
@@ -44,8 +44,8 @@ fc.apply_batch_style()
 
 
 def tree_panel(ax, m):
-    """Layers 0 to show_layers - 1 drawn by the package: nodes split by the annotated types, labelled with the top
-    genes of their signature, edges grey and the path in black. The layers above only repeat the factors below them
+    """Layers 0 to show_layers - 1 drawn by the package: nodes split by the annotated types, labeled with the top
+    genes of their signature, edges gray and the path in black. The layers above only repeat the factors below them
     under the root, so they are left out of the drawn hierarchy."""
     drop = {str(f) for i in range(int(main_cfg["show_layers"]), m.n_layers) for f in m.factor_names[i]}
     h = scd.tl.get_hierarchy(m, simplified=False, drop_factors=sorted(drop))

@@ -41,8 +41,8 @@ figures:
       tree_top_genes: 2
       min_affinity: 0.5                # cells on the path
       heatmap_genes_per_factor: 2      # among each factor's top four genes not shown above it
-      heatmap_window: 0.05             # rolling mean over this share of the cells (at least 5)
-      counterpart_overlap: 0.5         # panel D: a programme has a counterpart at this top-50 overlap
+      heatmap_window: 0.05             # rolling mean over this fraction of the cells (at least 5)
+      counterpart_overlap: 0.5         # panel D: a program has a counterpart at this top-50 overlap
       replication_readout: share
 
   batch:                               # Figure 5 and the two-donor and interferon supplementary figures
@@ -60,7 +60,7 @@ figures:
     batch_factor_min_cells: 20         # batch-specific factors with fewer cells are not listed
     technical_shapes: [branch_split, overlaid]
     misread_batch: "IFN-β"            # shaded: specific to the stimulated pool ...
-    misread_min_share: 0.9             # ... with at least this share of their cells, and a technical shape
+    misread_min_share: 0.9             # ... with at least this fraction of their cells, and a technical shape
     table_rows: 9
     programmes:                        # Figure 5 C, F: scd.pl.programmes of the decomposition, cells by cell type and batch
       cells_per_group: 120
@@ -111,8 +111,8 @@ figures:
     fig5_layers: [0, 1, 2, 3, 4]       # Figure 5 B (cells per patient) and C (UMAPs) show these layers
     fig6_layers: [0, 1, 2, 3, 4]       # Figure 6 B (PROGENy z-scores) shows these layers
     fig6a:                             # Figure 6 A: box plots of these factors by phase; a null name is the picks name;
-      - [L2_11, null]                  # L1_4 carries the proliferative state of the original study (Zhang et al. 2022),
-      - [L1_4, Proliferative]          # which no layer-2 factor carries
+      - [L2_11, null]                  # L1_4 is the proliferative state of the original study (Zhang et al. 2022),
+      - [L1_4, Proliferative]          # which has no layer-2 factor
       - [L2_2, null]
       - [L2_6, null]
     programmes:                        # Supplementary Figure supp_hgsoc_programmes: the decomposition by phase, cells ordered
@@ -123,8 +123,8 @@ figures:
 
   # ---------------------------------------------------------------------------------------------------- Visium
   visium:
-    n_neighbours: 6                    # spot graph: the hexagonal neighbours
-    n_perms: 1000                      # neighbourhood enrichment
+    n_neighbours: 6                    # spot graph: the hexagonal neighbors
+    n_perms: 1000                      # neighborhood enrichment
     k_maps: 3                          # Figure 8A: the factors of layer 3
     layer_maps: [2, 3]                 # supplementary spatial maps (not in the paper)
     network_top_genes: 4
@@ -163,7 +163,7 @@ figures:
     log2fc: 0.5
 
   crc:                                 # the colorectal patients (supp_shared_specific, supp_crc_programmes, supp_crc_nontumour)
-    tumour_types: [CMS1, CMS2, CMS3, CMS4]                # tumour cells: annotated with a consensus molecular subtype
+    tumour_types: [CMS1, CMS2, CMS3, CMS4]                # tumor cells: annotated with a consensus molecular subtype
     shared_types: {hT cells: T, hB cells: B, hMyeloids: myeloid, hStromal cells: stromal}
     methods: [PCA, NMF, scHPF, fscLVM, Harmony, scVI, Scanorama, nSBM]   # Leiden clusters of each; nSBM its finest level
     resolution: 1.0
@@ -173,7 +173,7 @@ figures:
   hgsoc_treatment:
     kinds: [batch]                     # computed for the batch-annotated fit (also possible: decomposed)
     min_cells: 10                      # a factor is tested in a patient used by this many of the patient's cells
-    use_share: 0.1                     # a cell uses every factor with more than this share of its normalized weights at the layer
+    use_share: 0.1                     # a cell uses every factor with more than this fraction of its normalized weights at the layer
     log2_fc: 1.0
     n_perm_labels: 100
     n_perm_shift: 500
@@ -186,7 +186,7 @@ figures:
   hgsoc_seeds:
     seeds: [42, 1, 2, 3, 4]            # the fits of every seed are saved; the kept seed's is replaced by the kept model
     min_marker_hits: 2
-    # The programmes and states of the negative binomial fit (treatment_batch.json: layer-0
+    # The programs and states of the negative binomial fit (treatment_batch.json: layer-0
     # factors enriched after or before NACT, layer-2 factors with a consistent change), each matched in the other
     # seeds' models by its markers.
     programmes:

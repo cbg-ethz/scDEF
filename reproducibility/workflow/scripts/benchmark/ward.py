@@ -1,12 +1,12 @@
 """A hierarchical-clustering baseline from saved outputs, no refit (rules bench_real_ward, bench_sim_ward).
 
-- <M>_Ward: Ward linkage on the cells' coordinates in method M's finest latent space, cut at the layer sizes of the
+- <M>_Ward: Ward linkage on the coordinates of the cells in method M's finest latent space, cut at the layer sizes of the
   kept scDEF model at every level.
 - Leiden_Ward: the Leiden clusters at resolution 1.0 of the PCA run and its PCA coordinates; Ward on the cells placed
   at their cluster's mean; level 0 the Leiden clusters, the levels above cut at the upper layer sizes of scDEF (capped).
 - scDEF_1L_Ward (simulations): the kept one-layer scDEF; cells assigned to their largest layer-0 weight; Ward on the
   cells placed at their factor's mean weights; level-0 signatures the factors' gene rankings, Wilcoxon above.
-Signatures: Wilcoxon on log-normalised counts of every gene of the input. Runtime: the upstream step (the method's
+Signatures: Wilcoxon on log-normalized counts of every gene of the input. Runtime: the upstream step (the method's
 whole run, or the one-layer fit's kept seed) plus the tree step.
 """
 import os

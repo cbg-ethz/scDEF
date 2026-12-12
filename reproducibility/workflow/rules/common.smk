@@ -20,7 +20,7 @@ if config["envs"]["mode"] == "named":
     # On the machine that made the paper, the login shell puts one conda environment's bin first on PATH, ahead of
     # where conda's activation inserts the activated environment, so a rule in another environment ran that first
     # environment's python (nSBM then fails with "No module named 'schist'"). Jobs get PATH without
-    # such entries, so that the activation of each rule's environment decides which python runs.
+    # such entries, such that the activation of each rule's environment decides which python runs.
     os.environ["PATH"] = os.pathsep.join(
         p for p in os.environ.get("PATH", "").split(os.pathsep) if not re.search(r"/envs/[^/]+/bin/?$", p))
 

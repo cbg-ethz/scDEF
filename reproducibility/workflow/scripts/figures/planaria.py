@@ -1,9 +1,9 @@
 """Figure 4 (fig3_planaria) and the planaria tree (supp_planaria_tree).
 
 Figure: A UMAP of the cell weights of the first layers, by cell type (legend grouped by tissue); B hierarchy with nodes
-split by cell type; C association (F1) between tissues and the factors of each layer; D hierarchy coloured by the scores
-of two genes; E the effective number of layer-0 factors of each cell, by differentiation stage; F where
-neoblasts, progenitors and differentiated cells sit along the differentiation path of each lineage.
+split by cell type; C association (F1) between tissues and the factors of each layer; D hierarchy colored by the scores
+of two genes; E the effective number of layer-0 factors of each cell, by differentiation stage; F the position of
+neoblasts, progenitors and differentiated cells along the differentiation path of each lineage.
 """
 import os
 import sys
@@ -56,7 +56,7 @@ def load():
 
 
 def shown_layers(m):
-    """All layers but a top layer made of a single root factor, which carries no grouping."""
+    """All layers but a top layer made of a single root factor, which has no grouping."""
     return list(range(m.n_layers - (1 if len(m.factor_names[-1]) == 1 else 0)))
 
 
@@ -79,8 +79,8 @@ def umap_row(fig, spec, m):
 
 
 def type_legend(fig, spec, m, ncols=4):
-    """Cell types grouped by tissue, in the colours of panel A: whole tissue blocks flowed into ``ncols`` columns.
-    The neoblast clusters are one entry, coloured as their middle cluster."""
+    """Cell types grouped by tissue, in the colors of panel A: whole tissue blocks flowed into ``ncols`` columns.
+    The neoblast clusters are one entry, colored as their middle cluster."""
     obs = m.adata.obs
     col = colors(m, "clusters")
     tissue_of = obs.groupby("clusters", observed=True)["clusters_coarse"].agg(lambda x: x.astype(str).mode().iloc[0])
@@ -151,11 +151,11 @@ def association_panel(fig, spec, m):
 
 
 def effective_panel(ax, m):
-    """Effective number of layer-0 factors of each cell (inverse of the sum of the squared shares of its layer-0
+    """Effective number of layer-0 factors of each cell (inverse of the sum of the squared fractions of its layer-0
     weights, as in the cell-weights supplementary figure), by differentiation stage.
 
     Rather than the finest confidently assigned layer: in this model layers 1, 3 and 4 are nearly one-hot for
-    every cell, so that rule measured how concentrated each layer is rather than the cells. The stages are also
+    every cell, such that rule measured how concentrated each layer is rather than the cells. The stages are also
     compared within quantiles of the total counts of the cells (numbers only, for the text)."""
     obs = m.adata.obs
     z0 = np.asarray(m.adata.obsm[f"X_{m.layer_names[0]}"], float)
@@ -200,9 +200,9 @@ def effective_panel(ax, m):
 
 
 def lineage_paths(m):
-    """For each lineage, the differentiation path to the layer-0 factor holding most of its differentiated cells
+    """For each lineage, the differentiation path to the layer-0 factor with most of its differentiated cells
     (highest path weight product), and the position of every neoblast and of the progenitors and differentiated cells
-    of that tissue along it: the mean normalised weight of the cell on the path's factors below the single root
+    of that tissue along it: the mean normalized weight of the cell on the path's factors below the single root
     (scd.tl.score_paths; the root is left out, as every cell gives it the same weight)."""
     scd.tl.build_differentiation_paths(m)
     scd.tl.score_paths(m, paths_key="differentiation_paths")
@@ -267,7 +267,7 @@ def step(name, t0=[None]):
 
 
 def gene_score_colorbar(fig, spec):
-    """The colour bar of the gene trees of D: the score of the gene in each factor relative to the factor's top gene,
+    """The color bar of the gene trees of D: the score of the gene in each factor relative to the factor's top gene,
     in the gene colormap that make_graph(gene_score=...) uses."""
     import matplotlib
     holder = fig.add_subplot(spec)
@@ -282,7 +282,7 @@ def gene_score_colorbar(fig, spec):
 
 def figure(m):
     """7.2 x 6.4 in: A the UMAPs, with the legend of
-    the cell types beside B in the second row; C across the page width, so that the factor numbers of every layer
+    the cell types beside B in the second row; C across the page width, such that the factor numbers of every layer
     can be read; D, E and F in the last row."""
     step("start")
     fig = plt.figure(figsize=(7.2, 6.4))

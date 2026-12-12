@@ -13,11 +13,11 @@ Deep exponential families for single-cell data. scDEF learns hierarchies of cell
 
 [Install scDEF](installation.md), then:
 
-- **[Basic usage](examples/basicusage.md)** — the shortest path from counts to a
+- **[Basic usage](examples/basicusage.md)**: the shortest path from counts to a
   fitted hierarchy and its signatures.
-- **[Analysis workflow](workflow.md)** — the full reference workflow, stating what
+- **[Analysis workflow](workflow.md)**: the full reference workflow, stating what
   each step needs and what it writes.
-- **[API reference](reference/index.md)** — every public object, grouped by task.
+- **[API reference](reference/index.md)**: every public object, grouped by task.
 
 ## Tutorials
 
@@ -34,9 +34,9 @@ If you use scDEF, please cite:
 > Pedro F. Ferreira, Jack Kuipers and Niko Beerenwinkel. Identifying hierarchical cell states and gene signatures
 > with deep exponential families for single-cell transcriptomics. 2026.
 
-## Licence
+## License
 
-scDEF is released under the [MIT licence](https://github.com/cbg-ethz/scDEF/blob/main/LICENSE).
+scDEF is released under the [MIT license](https://github.com/cbg-ethz/scDEF/blob/main/LICENSE).
 
 ## Contributors
 

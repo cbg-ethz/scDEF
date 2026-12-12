@@ -1,13 +1,13 @@
-"""Tumour epithelium of one patient against normal epithelium of another, as two batches that coincide with the tissue,
+"""Tumor epithelium of one patient against normal epithelium of another, as two batches that coincide with the tissue,
 fitted with and without batch annotations (rule analysis_healthy_tumour_pair):
 
-(1) share of the genes differentially expressed between tumour and normal (Wilcoxon on log-normalised counts, BH
+(1) fraction of the genes differentially expressed between tumor and normal (Wilcoxon on log-normalized counts, BH
     q < q and |log2FC| > log2fc), as in healthy_tumour_measure.py;
-(2) for each model and layer, the factor whose normalised cell weight has the largest AUC for tumour against normal,
+(2) for each model and layer, the factor whose normalized cell weight has the largest AUC for tumor against normal,
     that AUC, the largest AUC in either direction, and the number of factors whose assigned cells are at least 90%
     from one tissue;
-(3) for the model with batch annotations, the log2 ratio of the per-batch gene scaling, tumour to normal, and its
-    Spearman correlation with the log2 fold change of tumour against normal, over all genes and over the DE genes.
+(3) for the model with batch annotations, the log2 ratio of the per-batch gene scaling, tumor to normal, and its
+    Spearman correlation with the log2 fold change of tumor against normal, over all genes and over the DE genes.
 """
 import os
 import sys
@@ -57,7 +57,7 @@ for kind in ("nobatch", "batch"):
         keep = np.asarray(m.factor_lists[i], dtype=int)
         z = np.asarray(m.pmeans[f"{ln}z"])[:, keep]
         z = z / np.maximum(z.sum(1, keepdims=True), 1e-12)
-        # a layer with one factor has a constant normalised weight: AUC undefined (reported as NaN)
+        # a layer with one factor has a constant normalized weight: AUC undefined (reported as NaN)
         aucs = np.array([roc_auc_score(y, z[:, k]) if z.shape[1] > 1 else np.nan for k in range(z.shape[1])])
         P = af.psi(m, i)
         names = list(m.factor_names[i])

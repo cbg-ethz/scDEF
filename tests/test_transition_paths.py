@@ -1,9 +1,9 @@
 """Transition-path scoring follows the drawn tree.
 
-A transition path rises from one layer-0 factor to a shared ancestor and descends to
-another. Its affinity is the share of a cell's layer-0 weight below that ancestor
+A transition path goes up from one layer-0 factor to a shared ancestor and down to
+another. Its affinity is the fraction of the layer-0 weight of a cell below that ancestor
 (strongest-parent chains, as ``make_graph`` draws them), and its position uses only the
-two layer-0 endpoints, so that the ancestor does not pull every position to the middle.
+two layer-0 endpoints, such that the ancestor does not pull every position to the middle.
 
 Hand-built hierarchy: L0_0, L0_1 and L0_2 under L1_0; L0_3 under L1_1; both under L2_0.
 """
@@ -90,7 +90,7 @@ def test_affinity_and_position_follow_the_tree():
 
 
 def test_differentiation_affinity_is_unchanged():
-    """The affinity of a differentiation path is the share of the cell's total score on the path."""
+    """The affinity of a differentiation path is the fraction of the total score of the cell on the path."""
     m = _model()
     nodes = ["L2_0", "L1_0", "L0_0"]
     m.adata.uns["dp"] = {
@@ -107,7 +107,7 @@ def test_differentiation_affinity_is_unchanged():
 
 
 def test_differentiation_position_leaves_out_the_single_root():
-    """On a differentiation path (top to leaf), the position is the mean normalised weight of the cell on the path's
+    """On a differentiation path (top to leaf), the position is the mean normalized weight of the cell on the path's
     nodes over the layers with more than one factor (a single root has the same weight for every cell): 1 for a cell entirely on the path, 0 for a cell on another branch, and in between for a cell that leaves
     the path lower down."""
     m = _model()

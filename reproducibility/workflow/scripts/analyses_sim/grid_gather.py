@@ -31,7 +31,7 @@ else:
                                  arg=arg, setting=v, default=v == default, layer_sizes=recs["layer_sizes"]))
         frames.append(pd.concat([base, recs.drop(columns=["layer_sizes"])], axis=1))
     df = pd.concat(frames, ignore_index=True)
-    # the paper's column order: its records carried the grid value as `value` (then overwritten by the metric's value)
+    # the paper's column order: its records had the grid value as `value` (then overwritten by the metric's value)
     df = df[["grid", "id", "similarity", "de_prob", "rep", "arg", "value", "setting", "default", "layer_sizes", "level",
              "metric"]]
 df.to_csv(sm.output[0], index=False)

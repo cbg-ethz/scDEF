@@ -40,7 +40,7 @@ def hyper_jobs(grids):
 
 def hyper_setting(arg, value, default, fixed=None):
     """The fit directory of a grid point; the default fit of a data set is shared by its grids (hyper_grid.fdir).
-    A grid with `fixed` arguments (mu_tau: brd_strength 1e4) names them first, so that its point at the
+    A grid with `fixed` arguments (mu_tau: brd_strength 1e4) names them first, such that its point at the
     default value is the fit of the grid that varies the fixed argument (brd_strength10000)."""
     parts = [f"{k}{float(x):g}" for k, x in (fixed or {}).items()]
     if value != default:

@@ -53,7 +53,7 @@ def test_score_signature_is_f1():
 
 def test_markers_of_other_types_are_false_positives(monkeypatch):
     s = _scores(monkeypatch)
-    # A against L0_0: b1 marks B only -> one false positive (the bug gave 2*2/(2*2+1) = 0.8)
+    # A against L0_0: b1 marks B only -> one false positive
     assert s[0, 0] == pytest.approx(f1(2, 1, 1))
     assert s[0, 0] < f1(2, 0, 1)
     # A against L0_1: b1, b2 are false positives, a1, a2, shared missing

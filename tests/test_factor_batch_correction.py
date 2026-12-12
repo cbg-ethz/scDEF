@@ -2,7 +2,7 @@
 
 Models are built by setting the posterior means directly rather than fitting, so
 which factors are siblings, which cells score on what, and which parents are kept
-are all exact and the assertions are about behaviour rather than about a fit.
+are all exact and the assertions are about behavior rather than about a fit.
 """
 
 import numpy as np

@@ -145,7 +145,7 @@ def markers_record(markers_csv, a, fine):
 # --------------------------------------------------------------------------- scDEF input
 def scdef_input(inp, cfg):
     """The AnnData every scDEF fit of a data set uses: the input's cells and genes, dense counts in layers["counts"],
-    X log-normalised, and the PCA the hierarchical initialisation reads (normalize_total, log1p, scale, PCA arpack;
+    X log-normalized, and the PCA the hierarchical initialization reads (normalize_total, log1p, scale, PCA arpack;
     no regression, the simulated data have no mitochondrial genes)."""
     import numpy as np
     import pandas as pd

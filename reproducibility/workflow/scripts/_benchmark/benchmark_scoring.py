@@ -1,6 +1,6 @@
 """Scoring one method of one data set, and assembling the per-data-set tables from the per-method records.
 
-The record of a method (``scores/<label>.json``) holds everything the tables need: the corrected and verbatim values
+The record of a method (``scores/<label>.json``) contains everything the tables need: the corrected and verbatim values
 of every metric, the protocol, the signature readouts, the runtime rows and, for the simulations, the level metrics,
 the batch-specific and shared groups and the layer sizes. The rows and their order are those of the paper's
 tables; Snakemake decides what is out of date.
@@ -47,7 +47,7 @@ def score_clusters(method, inp, markers, raw, gene_scores, latent, keys, batch_k
                                           **({"levels": raw["assignments"]} if method == "nSBM" else {"latent": latent}))
     res["fixed"]["values"].update(pv)
     if method in NO_EMBEDDING:
-        # nSBM has no embedding of its own: the latent its outputs carry is the uncorrected PCA, so its ASW would be
+        # nSBM has no embedding of its own: the latent space in its outputs is the uncorrected PCA, so its ASW would be
         # PCA's. Left out of the reported values; the verbatim 2024 values keep it.
         for metric in ("Cell Type ASW", "Batch ASW"):
             res["fixed"]["values"].pop(metric, None)

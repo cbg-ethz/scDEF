@@ -1,7 +1,7 @@
-"""Another method at one level on one programme simulation (rule analysis_programmes_method; env bench, f-scLVM on
+"""Another method at one level on one program simulation (rule analysis_programmes_method; env bench, f-scLVM on
 the GPU): NMF, scHPF, f-scLVM and the sparse NMF runs at 30 factors, PCA + Leiden at resolution 1.0, seed 42. Writes
 the latent space and cluster assignments (.npz) and each component's top genes (.json), for the factor models both by
-the factor's own gene scores and by the factor's fraction of each gene's total score, ties broken by the gene score;
+the factor's own gene scores and by the factor's fraction of the total score of each gene, ties broken by the gene score;
 the sparse NMF runs also record K and the fractions of zero weights."""
 import os
 import sys

@@ -1,6 +1,6 @@
 """One ablation fit on the training cells of split 0 of a PBMC data set's coherence benchmark (rule
 analysis_ablation_real; GPU): scDEF.learn() from one seed with one part of
-the model removed; the share-readout programmes of every layer and the fit's record."""
+the model removed; the programs of the `share` readout of every layer and the fit's record."""
 import os
 import sys
 

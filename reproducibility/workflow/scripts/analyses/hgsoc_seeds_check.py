@@ -1,8 +1,8 @@
 """Do the HGSOC treatment results hold in the fits that the best of the seeds did not keep?
 
 Reads the treatment analysis of the kept fit and of every other seed's fit. Factor numbers differ between fits, so a
-programme is matched by its marker genes: a factor carries it when at least ``min_marker_hits`` of the markers are in
-its top 10 genes (layer 0 for the programmes, layer 2 for the states).
+program is matched by its marker genes: a factor matches it when at least ``min_marker_hits`` of the markers are in
+its top 10 genes (layer 0 for the programs, layer 2 for the states).
 """
 import os
 import sys
@@ -21,7 +21,7 @@ HITS = int(cfg["min_marker_hits"])
 
 
 def states(r):
-    """Each layer-2 state: the layer-2 factors carrying it, with the patients in which its weight rises / falls."""
+    """Each layer-2 state: the layer-2 factors that match it, with the patients in which its weight is higher / lower after NACT."""
     sh = r.get("L2_shift", {})
     out = {}
     for name, markers in STATES.items():

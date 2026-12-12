@@ -10,7 +10,7 @@ from .figures_common import INK, palette
 
 
 def annotate_3k(m, types):
-    """The 3k model's annotation as the figures draw it: cell types in a fixed order and colour, and the confident
+    """The 3k model's annotation as the figures draw it: cell types in a fixed order and color, and the confident
     signatures (filtering clears them; graphs and scores need them)."""
     import scdef as scd
     obs = m.adata.obs

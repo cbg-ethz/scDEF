@@ -45,17 +45,17 @@ Construction defaults: `n_factors=100` at layer 0, `n_layers=6`, `seed=42`.
 `n_layers` counts the top layer, which has a single factor by default, so `n_layers=6` gives the five layers of
 the paper (100, 40, 16, 6 and 3 factors) below a single top factor.
 `layer_sizes` overrides the geometric schedule with explicit per-layer sizes.
-The number of *used* factors is not `n_factors` — the relevance priors switch
+The number of *used* factors is not `n_factors`: the relevance priors switch
 most of them off, and the explicit filtering step below removes them.
 
-The counts are modelled with a negative binomial likelihood (the default since
+The counts are modeled with a negative binomial likelihood (the default since
 0.9.0): the Poisson mean of the model, with an inverse dispersion θ per batch,
-shared by all genes. Under a Poisson likelihood a gene's information grows with
+shared by all genes. Under a Poisson likelihood the information of a gene increases with
 its count, so in deeply sequenced data the most abundant genes take a factor
-each; the negative binomial bounds a gene's information by about θ counts per
+each; the negative binomial bounds the information of a gene by about θ counts per
 cell. θ is estimated from the data at construction, one value per batch
 (`nb_theta="auto"`): from the abundant genes (at least 10 counts per cell on
-average), around each cell's local mean, the mean of its 15 nearest neighbours.
+average), around the local mean of each cell, the mean of the 15 nearest neighbors of the cell.
 In shallow data, with no abundant gene, the estimate is the Poisson limit. θ then
 stays fixed. The strength of the hierarchy (`alpha`) comes from the information
 per cell under the likelihood. `likelihood="poisson"` gives the model of scDEF 0.8
@@ -72,8 +72,8 @@ before `min_epochs=50`.
 **Compute a PCA before constructing the model.** If `adata.obsm['X_pca']` is
 present, `fit()` initializes layer 0 from KMeans labels on it and the upper layers
 from a Ward dendrogram of the resulting centroids, which usually converges to a
-better hierarchy than the prior init. This is the default and needs no argument —
-without a PCA the fit still works, falls back to the prior init, and logs that it
+better hierarchy than the prior init. This is the default and needs no argument.
+Without a PCA the fit still works, falls back to the prior init, and logs that it
 did. Compute it on normalized counts, not the raw ones scDEF is fitted to:
 
 ```python
@@ -82,8 +82,8 @@ sc.pp.normalize_total(tmp); sc.pp.log1p(tmp); sc.pp.pca(tmp)
 adata.obsm['X_pca'] = tmp.obsm['X_pca']       # scDEF still fits the raw counts
 ```
 
-Pass `hierarchical_init=True` to *require* it — that raises if the embedding is
-missing instead of falling back — or `hierarchical_init=False` to switch it off.
+Pass `hierarchical_init=True` to *require* it, which raises an error if the embedding is
+missing instead of falling back, or `hierarchical_init=False` to switch it off.
 It does not apply to a re-fit, which warm-starts from the previous posterior.
 
 `fit()` annotates the model when it finishes, so the cell scores are in
@@ -93,10 +93,10 @@ The first fit also filters, but **only the upper layers**: `filter=True` calls
 `filter_factors(upper_only=True)`, which keeps every layer-0 factor. A re-fit
 does not (its default is `filter=False`): the filter you apply after it judges
 the layer-0 factors against every upper factor of the re-fit and then prunes the
-upper layers by its own rule, so filter after a re-fit before analysing the
+upper layers by its own rule, so filter after a re-fit before analyzing the
 model. Pruning
-layer 0 — the layer whose factors you actually interpret — is a separate,
-deliberate step, so that the thresholds can be chosen after looking at the
+layer 0, the layer whose factors you interpret, is a separate,
+deliberate step, such that the thresholds can be chosen after looking at the
 diagnostics. That is what the loop below is for.
 
 ### Fit, filter, re-fit: `learn`
@@ -119,7 +119,7 @@ The two filters differ. The first keeps the layer-0 factors whose BRD is at leas
 fit re-learns the hierarchy. The second keeps the factors with at most 1.5
 effective parents. It also keeps two kinds of factor without a clear parent: a
 factor that is the largest part of fewer than 0.1% of the cells, which is a gene
-programme rather than a population and may be shared across branches; and a
+program rather than a population and may be shared across branches; and a
 factor whose BRD is at least the median BRD of the factors that fit the tree, a
 distinct population without close relatives (the platelets of the 3k PBMCs).
 Their arguments are
@@ -143,7 +143,7 @@ With a `batch_key`, `learn()` passes it to both filters.
 
 Use [`scd.tl.filter`][scdef.tl.filter] rather than
 `model.filter_factors` directly. Filtering renames factors, which invalidates
-everything keyed by those names — stored signatures, the hierarchies, and the
+everything keyed by those names: stored signatures, the hierarchies, and the
 frozen upper-layer subset the diagnostics use. `scd.tl.filter` filters *and*
 recomputes the diagnostics, so the model is immediately usable; calling
 `model.filter_factors` on its own leaves it in a state where, for example,
@@ -175,7 +175,7 @@ scd.tl.make_hierarchies(model)
 
 **The refresh invariant:** run
 [`scd.tl.factor_diagnostics`][scdef.tl.factor_diagnostics] after any fit, re-fit
-or [`decompose_batch_effects`][scdef.decompose_batch_effects] — it recomputes the
+or [`decompose_batch_effects`][scdef.decompose_batch_effects]. It recomputes the
 diagnostics *and* the confident gene signatures, so there is no separate
 [`set_confident_signatures`][scdef.tl.set_confident_signatures] step.
 [`scd.tl.filter`][scdef.tl.filter] already bundles it.
@@ -191,7 +191,7 @@ Fitting is the expensive step. Save the result rather than refitting:
 
 ```python
 model.save('my_model')
-model = scd.scDEF.load('my_model')   # do not pass adata; the model carries its own
+model = scd.scDEF.load('my_model')   # do not pass adata; the model contains its own
 ```
 
 ## Checking the fit
@@ -220,39 +220,39 @@ What to look for, and what to assert on when running unattended:
   sizes and gene totals; a cloud with no relationship means the fit did not take.
 
 If you are generating a notebook unattended and cannot inspect the figures, use
-the defaults throughout and do not tune — they are sensible for typical data.
+the defaults throughout and do not tune them, as they are sensible for typical data.
 
 ## What the fit writes to `model.adata`
 
 **`scDEF` copies the AnnData at construction.** Your original object is never
-touched — every result lives on `model.adata`, and any `obs` annotation you want
+changed: every result is stored in `model.adata`, and any `obs` annotation you want
 to use downstream (`wedged=`, `obs_keys=`, `subset_obs_key=`) must be present
 *before* you construct the model.
 
-- `model.adata.obs['L0']`, `['L1']`, … — the hard factor assignment per layer.
-- `model.adata.obs['<factor>_prob']` — each cell's weight on one factor, e.g.
+- `model.adata.obs['L0']`, `['L1']`, …: the hard factor assignment per layer.
+- `model.adata.obs['<factor>_prob']`: the weight of each cell on one factor, e.g.
   `[f'{f}_prob' for f in model.factor_names[0]]`.
-- `model.adata.obsm['X_L0']`, `['X_L1']`, … — the per-layer representations, and
+- `model.adata.obsm['X_L0']`, `['X_L1']`, …: the per-layer representations, and
   `X_<layer>_probs` for the normalized memberships.
-- `model.adata.uns['L0_signatures']` — signatures in scanpy's
+- `model.adata.uns['L0_signatures']`: signatures in scanpy's
   differential-expression format, so
   `sc.pl.rank_genes_groups(model.adata, key='L0_signatures', groups=['L0_0'])`
   renders them. `model.get_signatures_dict()` returns the same as a dict.
-- `model.adata.uns['factor_obs']` — the per-factor diagnostics table, and where
-  the `technical` / `batch_technical` / `annotation` flags live.
+- `model.adata.uns['factor_obs']`: the per-factor diagnostics table, which also
+  contains the `technical` / `batch_technical` / `annotation` flags.
 
-These are plottable with plain `scanpy` — `sc.pl.umap(model.adata, color=['L0'])`
-— **but only if you computed a scanpy UMAP yourself before fitting**.
+These are plottable with plain `scanpy`, for example `sc.pl.umap(model.adata, color=['L0'])`,
+**but only if you computed a scanpy UMAP yourself before fitting**.
 [`scd.tl.umap`][scdef.tl.umap] will not do it for you: it writes per-layer
 `X_umap_L0`, `X_umap_L1`, … and deliberately restores any pre-existing `X_umap`
 so generic scanpy calls keep using your own embedding.
-[`multilayer_umap`][scdef.tl.multilayer_umap] is the exception — it runs
+[`multilayer_umap`][scdef.tl.multilayer_umap] is the exception: it runs
 `sc.pp.neighbors` and `sc.tl.umap` on `model.adata` directly, so it **overwrites**
-`X_umap` and the neighbour graph as a side effect.
+`X_umap` and the neighbor graph as a side effect.
 
 ## Step prerequisites
 
-**Hard** — these raise if the prerequisite has not run:
+**Hard**: these raise an error if the prerequisite has not run:
 
 | Step | Requires |
 | --- | --- |
@@ -274,7 +274,7 @@ so generic scanpy calls keep using your own embedding.
 | `scd.tl.factor_batch_correction` | `set_batch_technical_factors` |
 | `scd.tl.batch_structure_report` | a `batch_key` column in `adata.obs` |
 
-**Soft** — computed for you if missing, so calling them first is optional:
+**Soft**: computed for you if missing, so calling them first is optional:
 
 | Step | Computes if absent |
 | --- | --- |
@@ -283,7 +283,7 @@ so generic scanpy calls keep using your own embedding.
 | `scd.tl.get_obs_score_rankings` | its `uns['obs_scores']` cache |
 | `scd.pl.within_group_pairwise_dissimilarity` | `compute_within_group_pairwise_dissimilarity` |
 
-Note that `scd.pl.pathway_scores` needs **neither** — it reads the per-layer
+Note that `scd.pl.pathway_scores` needs **neither**: it reads the per-layer
 `uns['<layer>_signatures']` that `fit()` writes.
 
 ## Gene signatures
@@ -296,10 +296,10 @@ posterior probability of exceeding it clears `confidence_threshold`.
 for every layer and caches per-gene confidences, combined scores and a per-factor
 posterior stability (Jaccard across samples) that flags unstable signatures.
 [`factor_gene_uncertainty_boxplot`][scdef.pl.factor_gene_uncertainty_boxplot]
-shows the posterior of each gene's loading in one factor as a box — quartiles,
-median and 5th/95th whiskers — so the genes that genuinely define a program
+shows the posterior of the loading of each gene in one factor as a box (quartiles,
+median and 5th/95th whiskers), such that the genes that define a program
 separate visually from those with a high point estimate and a wide posterior.
-With `color_by_confidence=True` each box is coloured by its own
+With `color_by_confidence=True` each box is colored by its own
 `P(W > tau)`, which puts the per-gene call and the uncertainty behind it in one
 picture:
 
@@ -312,14 +312,14 @@ scd.pl.factor_gene_uncertainty_boxplot(
 
 ### Marker genes
 
-The loadings describe each factor's programme. Because each cell combines several
+The loadings describe each factor's program. Because each cell combines several
 factors, the genes with the largest loadings are not always the ones that
-distinguish the cells of a factor from the others: a programme shared with the
+distinguish the cells of a factor from the others: a program shared with the
 parent factor can rank high. [`marker_scores`][scdef.tl.marker_scores] ranks the
 genes by how much more they are expressed where a factor is used than where the
 other factors of its layer are. These are the gene spectra scores of cNMF
-(Kotliar et al., 2019): an ordinary least-squares regression of each gene's
-standardized expression on the proportions of the cell weights of the layer.
+(Kotliar et al., 2019): an ordinary least-squares regression of the
+standardized expression of each gene on the proportions of the cell weights of the layer.
 [`marker_genes`][scdef.tl.marker_genes] returns them for every layer:
 
 ```python
@@ -347,16 +347,16 @@ factor with a short, well-supported signature is tested on exactly those genes.
 `custom_gene_sets` merges your own sets into the same universe as the online
 libraries, `background_genes` sets the background (use the HVG list, not the
 whole genome, if the input was filtered), and `layers` restricts which layers
-are tested. The returned frame is in Enrichr's format — one row per
-factor-by-term hit, with `Term`, `Adjusted P-value`, `Odds Ratio` and the
+are tested. The returned frame is in Enrichr's format, with one row per
+factor-by-term hit and the columns `Term`, `Adjusted P-value`, `Odds Ratio` and the
 overlapping `Genes`.
 
 `gsea` calls Enrichr over the network, so it needs internet access and is the
 slowest step here. Cache `adata.uns['factor_enrichments']` rather than re-running.
 
 [`pathway_scores`][scdef.pl.pathway_scores] is a **separate** route and does not
-consume `gsea`'s output. It expects a decoupler/PROGENy network — a long-format
-frame with `source` and `target` columns — and scores it against the per-layer
+consume `gsea`'s output. It expects a decoupler/PROGENy network (a long-format
+frame with `source` and `target` columns) and scores it against the per-layer
 signatures with over-representation analysis:
 
 ```python
@@ -385,8 +385,8 @@ annotation, the second returns the factors *specific* to a value, scoring
 ## Splitting the hierarchy
 
 Beyond technical factors, [`set_global_factors`][scdef.tl.set_global_factors]
-marks programs shared across lineages rather than confined to one — a cell-cycle
-or stress program typically. With both flags set,
+marks programs shared across lineages rather than confined to one, typically a cell-cycle
+or stress program. With both flags set,
 [`make_hierarchies`][scdef.tl.make_hierarchies] stores three views of the tree,
 each with its own plot:
 
@@ -402,7 +402,7 @@ scd.pl.global_hierarchy(model)
 
 [`make_graph`][scdef.pl.make_graph] draws the full graph and takes the same
 options as the hierarchy plots: `show_signatures=True` prints the top genes in
-each node, `wedged='cell_type'` colours nodes by the composition of an
+each node, `wedged='cell_type'` colors nodes by the composition of an
 annotation, `n_cells_label=True` shows how many cells attach, and
 `show_confidences=True` adds signature confidence. Passing
 `hierarchy=model.adata.uns['biological_hierarchy']` with `top_factor=` restricts
@@ -447,8 +447,8 @@ them; pass `layers=` to restrict which. [`multilayer_umap`][scdef.tl.multilayer_
 layers into a single representation, so one embedding reflects every resolution
 at once rather than one layer at a time.
 
-Plots coloured by factor scores use `scd.pl.FACTOR_CMAP` (`Spectral_r`) and plots
-coloured by gene expression `scd.pl.GENE_CMAP` (`viridis`) by default, so the two
+Plots colored by factor scores use `scd.pl.FACTOR_CMAP` (`Spectral_r`) and plots
+colored by gene expression `scd.pl.GENE_CMAP` (`viridis`) by default, so the two
 are never confused; pass `cmap=` to override.
 
 ## How mixed are the cells
@@ -461,12 +461,12 @@ number of factors, writing two `obs` columns per layer
 entropy at every layer is the same signal that sends a cell to the root in the
 confident assignment below.
 
-To ask whether a labelled group is internally homogeneous,
+To ask whether a labeled group is internally homogeneous,
 [`compute_within_group_pairwise_dissimilarity`][scdef.tl.compute_within_group_pairwise_dissimilarity]
 computes pairwise distances between cells of the same group in factor space
 (Jensen-Shannon by default), and
 [`within_group_pairwise_dissimilarity`][scdef.pl.within_group_pairwise_dissimilarity]
-plots the distributions — a group that is really two states shows up as a wide or
+plots the distributions. A group of two states has a wide or
 bimodal distribution.
 
 For the factors themselves, [`factor_genes`][scdef.pl.factor_genes] shows how many
@@ -477,9 +477,9 @@ sparsity of one factor.
 
 [`assign_confident`][scdef.tl.assign_confident] picks, per cell, the finest layer
 whose winning factor beats its runner-up by a margin that survives the posterior.
-Cells ambiguous at every layer fall back to the root, so `confident_depth_score`
+Cells ambiguous at every layer are assigned to the root, so `confident_depth_score`
 (`0` at layer 0, `1` at the root) ranks cells by how undifferentiated they are
-without any labelling. Pass `exclude_technical=True` or
+without any labeling. Pass `exclude_technical=True` or
 `exclude_batch_technical=True` to respect the flags set earlier.
 
 ## Multiple batches
@@ -501,13 +501,13 @@ scd.tl.factor_batch_correction(dec)
 ```
 
 The decomposition keeps the cell weights of one layer, the anchor (`top_layer`),
-and everything above it fixed, and re-learns the layers below, so whatever the
-batch term absorbed reappears as factors under the fixed groups of the anchor.
+and everything above it fixed, and re-learns the layers below, such that the variation that the batch term
+described in the integrated model appears as factors under the fixed groups of the anchor.
 **Choose an anchor that mixes the batches and still resolves the groups** under
-which batch-specific programmes are expected: draw `ref` with
+which batch-specific programs are expected: draw `ref` with
 `scd.pl.make_graph(ref, wedged=batch_key)` and take a layer whose factors all
 contain cells of every batch but still separate the main cell types. In the paper
-this is layer 2 for the PBMC and ovarian cancer data, so that a batch effect can
+this is layer 2 for the PBMC and ovarian cancer data, such that a batch effect can
 appear at layers 0 and 1; the default, layer 1, suits data whose layer 2 is too
 coarse.
 
@@ -523,10 +523,10 @@ gives the per-gene contrast the batch term absorbed, and
 scores which decomposed factors look like it.
 
 `ref` is the representation to use downstream; `dec` is the diagnostic. The
-report describes geometry, not cause — the same columns rank a stress program
+report describes geometry, not cause: the same columns rank a stress program
 highest on two donors and the interferon response highest on
-stimulated versus control cells, so which factors to flag is a decision from the
-experimental design, not a threshold. See
+stimulated versus control cells, so which factors to flag depends on the
+experimental design, not on a threshold. See
 [`batch_structure_report`][scdef.tl.batch_structure_report] for the columns and
 [`factor_batch_correction`][scdef.tl.factor_batch_correction] for what the
 correction does to the scores and labels.
@@ -538,30 +538,30 @@ data set**, not a special-case diagnostic. The decomposed L0 is where the batch
 term's contents become visible as ordinary factors, so each one can be judged on
 what it is rather than removed wholesale.
 
-Every layer-0 factor of `dec` falls into one of three cases:
+Every layer-0 factor of `dec` is one of three cases:
 
 | What you see | What it is | What to do |
 | --- | --- | --- |
-| One factor per batch splitting a single population that the corrected parent already represents | A per-batch split — technical | [`set_batch_technical_factors`][scdef.tl.set_batch_technical_factors], then [`factor_batch_correction`][scdef.tl.factor_batch_correction] |
-| A factor loading across all cell types in one batch — ambient RNA, dissociation stress, a depth artefact | Global or technical | [`set_technical_factors`][scdef.tl.set_technical_factors] or [`set_global_factors`][scdef.tl.set_global_factors] |
-| A factor confined to particular cell types and coherent with a treatment or condition | Biology that happens to align with a batch | **Keep it** — this is the finding, not an artefact |
+| One factor per batch splitting a single population that the corrected parent already represents | A per-batch split (technical) | [`set_batch_technical_factors`][scdef.tl.set_batch_technical_factors], then [`factor_batch_correction`][scdef.tl.factor_batch_correction] |
+| A factor loading across all cell types in one batch (ambient RNA, dissociation stress, a depth artifact) | Global or technical | [`set_technical_factors`][scdef.tl.set_technical_factors] or [`set_global_factors`][scdef.tl.set_global_factors] |
+| A factor confined to particular cell types and coherent with a treatment or condition | Biology that happens to align with a batch | **Keep it**: this is the finding, not an artifact |
 
 The third row is why this cannot be automated. The same procedure gives opposite
 answers on the two tutorial data sets: in
 [Integrating two batches of PBMCs](examples/scdef-pbmcs-2batches.ipynb) the
 batch-aligned factors are technical and get flagged, while in
 [Identifying signatures of interferon-response in PBMCs](examples/scdef-ifn.ipynb)
-the batch-aligned factor is the interferon response — the result the experiment
-was run to find — and flagging it would delete the answer.
-In [Shared and patient-specific programmes in ovarian cancer](examples/scdef-hgsoc.ipynb)
+the batch-aligned factor is the interferon response, which the experiment
+was designed to find, and flagging it would remove it.
+In [Shared and patient-specific programs in ovarian cancer](examples/scdef-hgsoc.ipynb)
 the batches are patients, and the factors specific to one patient are the
-programmes of that tumour, so they are kept as well.
+programs of that tumor, so they are kept as well.
 
 The geometry alone does not separate the two. Use the experimental design:
 a per-batch split of one population is technical; a coherent, cell-type-restricted
-programme that tracks a *condition* is biological. `eff_parents` from the
-diagnostics helps here — a programme shared across lineages reads differently
-from one confined to a branch.
+program that tracks a *condition* is biological. `eff_parents` from the
+diagnostics helps here, as a program shared across lineages has more effective
+parents than one confined to a branch.
 
 ## Trajectories
 
@@ -575,8 +575,8 @@ scd.pl.path_embedding(model, paths_key='differentiation_paths')
 ```
 
 [`build_transition_paths`][scdef.tl.build_transition_paths] follows a change of
-state between two layer-0 factors: the path rises to their shared ancestor and
-descends again, in `uns['transition_paths']`. Paths come shortest first, through
+state between two layer-0 factors: the path goes up to their shared ancestor and
+down again, in `uns['transition_paths']`. Paths come shortest first, through
 the lowest common ancestor.
 
 ```python
@@ -586,13 +586,13 @@ scd.pl.path_trajectory_heatmap(model, path_id=0, paths_key='transition_paths',
                                min_sort_affinity=0.5)
 ```
 
-On a transition path, a cell's *position* runs from the source (0) to the target
-(1) by its weights on those two factors, and its *affinity* is the share of its
-layer-0 weight below the shared ancestor in the tree, so cells in intermediate
+On a transition path, the *position* of a cell runs from the source (0) to the target
+(1) by the weights of the cell on those two factors, and the *affinity* is the fraction
+of the layer-0 weight of the cell below the shared ancestor in the tree, so cells in intermediate
 states under the same ancestor are kept. The hierarchy groups cells by
-expression, not by lineage: a progenitor can sit in a different branch from the
+expression, not by lineage: a progenitor can be in a different branch from the
 cells it becomes, and then no path joins them below a broad ancestor. A path
-whose ancestor holds most of the cells orders them but describes little, so
+with an ancestor above most of the cells orders them but describes little, so
 check `adata.uns['transition_paths']['path_stats']` and the affinities before
 reading the order.
 
@@ -677,9 +677,9 @@ markers = {'B': ['MS4A1', 'CD79A'], 'NK': ['GNLY', 'NKG7']}   # {annotation valu
 scd.pl.signatures_scores(model, CELLTYPE_KEY, markers, top_genes=20)
 ```
 
-The ordering above is load-bearing: the diagnostics plot and
+The order above matters: the diagnostics plot and
 `show_signatures=True` both need `factor_diagnostics` to have run, since that is
 what caches the confident signatures, and `get_technical_signature` needs
 `make_hierarchies`. Flagging factors with `set_technical_factors` does *not*
-invalidate the signatures — only `drop_technical`, which removes factors
+invalidate the signatures. Only `drop_technical`, which removes factors
 outright, requires `factor_diagnostics` to be run again.

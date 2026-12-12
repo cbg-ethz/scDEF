@@ -1,7 +1,7 @@
 """Preparation of each real data set, from its raw files to the AnnData that scDEF and the other methods read.
 
-Each function returns an AnnData with raw counts in ``layers["counts"]``, the log-normalised (or, for the 3k PBMCs,
-regressed and scaled) expression in ``X`` and the PCA that the hierarchical initialisation of scDEF reads in
+Each function returns an AnnData with raw counts in ``layers["counts"]``, the log-normalized (or, for the 3k PBMCs,
+regressed and scaled) expression in ``X`` and the PCA that the hierarchical initialization of scDEF reads in
 ``obsm["X_pca"]``. The steps, their order and their settings are those of the analyses in the paper.
 """
 import os
@@ -28,7 +28,7 @@ BATCH_COLORS = ["#3b6fb6", "#e08a2c"]
 
 
 def _categorical(a, cols):
-    """Categorical cell type and batch columns (the hierarchy drawings split nodes by them), with the batch colours
+    """Categorical cell type and batch columns (the hierarchy drawings split nodes by them), with the batch colors
     of the figures."""
     for k in cols:
         a.obs[k] = pd.Categorical(a.obs[k], categories=sorted(a.obs[k].unique()))
@@ -37,7 +37,7 @@ def _categorical(a, cols):
 
 
 def _pca_regressed(a, covariates, svd_solver="arpack"):
-    """The PCA that the hierarchical initialisation reads: log-normalised counts with the covariates regressed out,
+    """The PCA that the hierarchical initialization reads: log-normalized counts with the covariates regressed out,
     scaled to at most 10."""
     x = a.copy()
     x.X = x.layers["counts"].copy()
@@ -258,7 +258,7 @@ def crc(raw, cfg, markers=None, log=None):
 
 
 def crc_epithelium(raw, cfg, markers=None, log=None):
-    """Epithelial cells of the patients with enough tumour and normal epithelium (Supplementary Figure
+    """Epithelial cells of the patients with enough tumor and normal epithelium (Supplementary Figure
     healthy_tumour)."""
     c = cfg["crc_epithelium"]
     a = pd.read_csv(raw["crc_annotation"], sep="\t", index_col=0)
@@ -297,7 +297,7 @@ def crc_epithelium(raw, cfg, markers=None, log=None):
 
 
 def crc_epithelium_pair(raw, cfg, markers=None, log=None):
-    """Tumour epithelium of one patient and normal epithelium of another, as two batches that coincide with the
+    """Tumor epithelium of one patient and normal epithelium of another, as two batches that coincide with the
     tissue: a dense biological difference confounded with the batch (prepared as crc_epithelium, with the
     tissue as the batch of the gene selection)."""
     c = cfg["crc_epithelium_pair"]

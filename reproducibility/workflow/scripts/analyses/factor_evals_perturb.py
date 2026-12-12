@@ -1,4 +1,4 @@
-"""Perturbation readout of the programmes (Spectra, Kunes et al. 2024, Fig. 1d): on the interferon data, which component separates stimulated from control cells in each coarse cell type,
+"""Perturbation readout of the programs (Spectra, Kunes et al. 2024, Fig. 1d): on the interferon data, which component separates stimulated from control cells in each coarse cell type,
 and the best single component across all of them.
 
 Components: scDEF factors of every layer of the three fits (cell scores = posterior mean weights, genes by the readout);

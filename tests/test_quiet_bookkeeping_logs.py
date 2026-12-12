@@ -1,5 +1,5 @@
 """The messages that only report which fields of ``adata`` were written, that a cache was cleared or
-recomputed, or that the graph was rebuilt are DEBUG, not INFO, so that a fit and filter print a few
+recomputed, or that the graph was rebuilt are DEBUG, not INFO, such that a fit and filter print a few
 lines at the default level. The convergence messages stay at INFO."""
 import logging
 

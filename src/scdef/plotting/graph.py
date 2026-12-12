@@ -79,7 +79,7 @@ def _get_gene_scores(model, gene_score, drop_factors, scale="factor"):
     the largest score in that factor (min-max over the genes of the factor).
     ``scale="layer"``: the score of the gene in each factor relative to its largest
     score among the factors of the same layer, so the factors that use the gene most
-    are brightest whether or not the gene leads their programme.
+    are brightest whether or not the gene leads their program.
     """
     if gene_score is None:
         return {}
@@ -234,7 +234,7 @@ def _faded_edge_color(color: Optional[str], width: float) -> Optional[str]:
     PDF viewers and printers draw a line thinner than a device pixel one pixel wide,
     so an edge of 0.01 pt would otherwise look like one of 0.5 pt. With the opacity equal
     to the width in points below 1 pt, the ink of a thin edge follows its width.
-    A colour that matplotlib cannot read is returned unchanged.
+    A color that matplotlib cannot read is returned unchanged.
     """
     alpha = float(np.clip(width, 0.0, 1.0))
     if alpha >= 1.0:
@@ -851,9 +851,9 @@ def _add_edges_from_hierarchy(
 ):
     """Add the edges from a factor to its children in ``hierarchy``.
 
-    Each edge is drawn with a width of four times the child's share of its weight to the
+    Each edge is drawn with a width of four times the child's fraction of its weight to the
     layer of ``factor_name`` that goes to ``factor_name``, which is how clearly the child
-    belongs to this parent, and never thinner than ``min_edge_width``, so that every edge
+    belongs to this parent, and never thinner than ``min_edge_width``, such that every edge
     of the tree is visible.
     """
     if factor_name not in hierarchy:
@@ -1049,11 +1049,11 @@ def make_graph(
         show_label: whether to show labels on nodes
         gene_score: color the nodes by the score they attribute to a gene. Overrides filled and wedged
         gene_cmap: colormap to use for gene_score
-        gene_score_scale: ``"factor"`` (default) colours each node by the score of the gene
+        gene_score_scale: ``"factor"`` (default) colors each node by the score of the gene
             relative to the gene with the largest score in that factor, so a gene lights up
-            the factors whose programme it leads. ``"layer"`` colours it relative to the
+            the factors whose program it leads. ``"layer"`` colors it relative to the
             largest score of the gene among the factors of the same layer, so the factors
-            that use the gene most are brightest, whatever its rank within them.
+            that use the gene most are brightest, independently of its rank within them.
         path: ordered factor names along a path, or a dict with key ``"nodes"``
             (e.g. differentiation or transition path ``nodes``). Names outside the
             hierarchy view are dropped when ``hierarchy`` is set. Edge highlights
@@ -1082,9 +1082,9 @@ def make_graph(
         bottom_layer: lowest layer index to include (default ``0``). Set to ``1``
             to omit the finest layer (L0) when it has too many factors.
         fontname: typeface of all labels (Graphviz falls back to Times when none is given).
-        edge_color: colour of the edges when ``color_edges=False`` (default black); a light
-            colour such as ``"#b0b0b0"`` lets a highlighted ``path`` stand out.
-        min_edge_width: smallest edge width, so that every edge of a ``hierarchy`` is drawn
+        edge_color: color of the edges when ``color_edges=False`` (default black); a light
+            color such as ``"#b0b0b0"`` lets a highlighted ``path`` stand out.
+        min_edge_width: smallest edge width, such that every edge of a ``hierarchy`` is drawn
             however small its weight.
         edge_opacity: in the graph of all weights (no ``hierarchy``), where each edge is
             4 pt times the weight divided by the parent's total weight, draw an edge thinner

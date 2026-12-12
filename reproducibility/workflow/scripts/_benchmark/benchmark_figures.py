@@ -42,7 +42,7 @@ SHARED_LABEL = "Shared groups recovered\nas batch-mixing clusters (of 4)"
 
 
 class Sim:
-    """The simulation figures' layout: scenarios, method orders, colours and labels (config benchmarks.sim and
+    """The simulation figures' layout: scenarios, method orders, colors and labels (config benchmarks.sim and
     benchmarks.figures)."""
 
     def __init__(self, sim_cfg, fig_cfg, ward_cfg):
@@ -79,8 +79,8 @@ class Sim:
 
     def style(self, m):
         col = self.colors.get(self.base(m), self.colors.get(m, "0.5"))
-        if m == "scDEF_1L_Ward":       # Ward on the factors of 1-layer scDEF: scDEF's colour, hatched like the other Ward
-            col = self.colors["scDEF"]  # trees; config extra_colors still names its old colour
+        if m == "scDEF_1L_Ward":       # Ward on the factors of 1-layer scDEF: scDEF's color, hatched like the other Ward
+            col = self.colors["scDEF"]  # trees; config extra_colors still names its old color
             return dict(facecolor="none", edgecolor=col, hatch="//////", lw=0.7), col
         if m.endswith("_Ward") and m not in HC:
             return dict(facecolor="none", edgecolor=col, hatch="//////", lw=0.7), col
@@ -428,7 +428,7 @@ def place_points(pts, sep=0.06, lo=0.0, hi=1.0):
 
 
 def metric_dots(ax, d, rows, metric, sim, numbers, panel, labels=None, ms=4.5):
-    """One row per entry of ``rows`` (key, label, colour, marker), top to bottom: the mean over the replicates (large
+    """One row per entry of ``rows`` (key, label, color, marker), top to bottom: the mean over the replicates (large
     marker) and each replicate (small dots) of ``metric`` ("shared": BRAS of the shared groups, "specific": isolated
     label score of the batch-specific groups) at similarity ``sim`` (Low, High), on the full range 0 to 1. Drawn instead
     of a trade-off scatter: with BRAS near 1 for most methods, the points of the scatter overlap
@@ -474,7 +474,7 @@ def metric_dot_row(fig, spec, d, rows, numbers, panel="A", title=True, pad=0.0):
 
 def metric_box_row(fig, spec, d, rows, numbers, panel="A", title=True):
     """BRAS of the shared groups at low and high similarity, then the isolated label score of the batch-specific
-    groups at both, as four panels with one box per entry of ``rows`` (key, label, colour, marker) over the
+    groups at both, as four panels with one box per entry of ``rows`` (key, label, color, marker) over the
     replicates, the methods on the x axis and the measure on its full range 0 to 1 on the y axis, as the boxes of
     Figure 2."""
     g = spec.subgridspec(1, 5, width_ratios=[1, 1, 0.22, 1, 1], wspace=0.08)
@@ -541,7 +541,7 @@ def supp_sims_batch_groups(S, sc_, lb, knn):
     mixing of the shared groups against the separation of the batch-specific groups (rule bench_sim_batch_knn; BRAS
     and isolated labels of scib-metrics, evaluation.scib_batch_groups), boxes over the replicates, scDEF as the model with batch
     annotations only (its decomposition is in B and C, layer by
-    layer); nSBM has no representation and is not shown; B, C (the upper layers should hold what the batches share
+    layer); nSBM has no representation and is not shown; B, C (the upper layers should contain what the batches share
     and the lower layers the batch-specific groups under each parent) layer by layer, the batch ARI within the shared groups and the ARI between the two
     batch-specific groups of each middle group, for the three scDEF models and the Leiden levels of PCA and Harmony."""
     style.apply()
@@ -550,7 +550,7 @@ def supp_sims_batch_groups(S, sc_, lb, knn):
     G = GridSpec(3, 1, figure=fig, height_ratios=[1, 1, 0.16], hspace=0.75, top=0.95, bottom=0.03, left=0.08,
                  right=0.99)
     methods = [m for m in S.group_methods if m in set(knn["method"])]
-    # scDEF labelled "scDEF", the only scDEF box in A
+    # scDEF labeled "scDEF", the only scDEF box in A
     rows = [(m, S.main_label(m), S.style(m)[1], "o") for m in methods]
     axs = metric_box_row(fig, G[0], knn, rows, nums)
     letter_at(axs[0], "A")
@@ -599,14 +599,14 @@ def _layer_panel(S, ax, sizes, scenario, ymax, numbers):
 
 
 def row_major(handles, ncol):
-    """Reorder legend handles so that a legend filled column by column reads row by row."""
+    """Reorder legend handles such that a legend filled column by column reads row by row."""
     n = len(handles)
     nrow = -(-n // ncol)
     return [handles[r * ncol + c] for c in range(ncol) for r in range(nrow) if r * ncol + c < n]
 
 
 ASW_METRICS = {"Cell Type ASW", "Batch ASW"}
-STUB = 0.1   # share of the axis height for each compressed end of a broken silhouette-width axis
+STUB = 0.1   # fraction of the axis height for each compressed end of a broken silhouette-width axis
 
 
 def asw_window(values):
@@ -668,7 +668,7 @@ def broken_asw_axis(ax, window, ticklabelsize=None):
                 zorder=4)
 
 
-# The metrics of supp_sims_all_metrics in which Leiden + Ward is computed on the PCA representation, so that its values
+# The metrics of supp_sims_all_metrics in which Leiden + Ward is computed on the PCA representation, such that its values
 # equal PCA's in every replicate (identical in all 100 values): it is left out of these panels and kept where it
 # differs
 SAME_AS_PCA = {"Cell Type ARI", "Cell Type ASW", "Batch ARI", "Batch ASW"}
@@ -697,7 +697,7 @@ def supp_sims_all_metrics(S, sc_):
                 continue
             sub = sc_[(sc_["metric"] == metric) & (sc_["scenario"] == scen)]
             if metric in SAME_AS_PCA:
-                # Leiden + Ward left out where it is the PCA representation itself; its slot stays empty, so that each
+                # Leiden + Ward left out where it is the PCA representation itself; its slot stays empty, such that each
                 # method keeps its place in every row
                 sub = sub[sub["method"] != "Leiden_Ward"]
             S.boxes(ax, sub, order[scen], ylim=ylim, log=metric == "Runtime", gaps=gaps, numbers=nums,
@@ -873,7 +873,7 @@ def supp_realdata_ward(sets, scores):
         ax.set_axisbelow(True)
 
     width = 4.8                                   # included at 0.67 of the text width, so the type is the size of S11's
-    # rows of 1.1 in, with 0.45 in above them and 1.1 in below for the method names and the legend, so that the six
+    # rows of 1.1 in, with 0.45 in above them and 1.1 in below for the method names and the legend, such that the six
     # data sets fit on one page with the caption
     height = 1.1 * len(sets) + 1.55
     fig, axs = plt.subplots(len(sets), len(metrics), figsize=(width, height), squeeze=False)
@@ -902,9 +902,9 @@ def supp_realdata_ward(sets, scores):
 
 
 # =========================================================================== schematic and analyses
-# Colours of the simulated groups that follow the hierarchy: one hue per middle group, a dark and a
+# Colors of the simulated groups that follow the hierarchy: one hue per middle group, a dark and a
 # light shade for its two finest groups, and the top-level groups between the hues of their middle groups. Used by the
-# schematic (simulation_procedure) and by the programme plot of one data set (sim_analyses_figures).
+# schematic (simulation_procedure) and by the program plot of one data set (sim_analyses_figures).
 SIM_TOP_COLORS = ["#1f6f78", "#9e3d59"]
 SIM_MID_COLORS = ["#3182bd", "#31a354", "#e6550d", "#756bb1"]
 SIM_LEAF_COLORS = ["#08519c", "#6baed6", "#006d2c", "#74c476", "#a63603", "#fd8d3c", "#54278f", "#9e9ac8"]
@@ -919,7 +919,7 @@ def simulation_procedure(umaps=None):
     """Schematic of the simulated data. Panel C: ``umaps`` = [(title, input.h5ad, PCA latent)], the
     UMAP of the PCA of the benchmark's standard workflow of one data set with one batch per similarity, colored by the
     finest groups numbered as in A (sim_analyses_figures.FINE_NUMBER, checked against the levels above). Panel E: the gene programs added to the data sets with one batch (Figure 2 D), in the groups
-    of config analyses_sim programmes: one top branch (60% of its cells), one middle group of the other branch (60%),
+    of config analyses_sim programs: one top branch (60% of its cells), one middle group of the other branch (60%),
     one finest group under that middle group (60%) and every group (30%), with activities from Uniform(0.2, 1)."""
     style.apply()
     plt.rcParams.update({"font.size": 7})
@@ -1023,7 +1023,7 @@ def simulation_procedure(umaps=None):
         for b, (x, w) in enumerate(zip((0, 400, 600), (400, 200, 100))):
             axD.add_patch(Rectangle((x, y), w, 1, color=[top[g // 4], mid[g // 2], low[g]][b], lw=0))
     x0 = sim_w + gap
-    axD.add_patch(Rectangle((x0, 0), prog_w, 8, color="0.93", lw=0))     # appended genes without a programme
+    axD.add_patch(Rectangle((x0, 0), prog_w, 8, color="0.93", lw=0))     # appended genes without a program
     progs = [("Top branch", [0, 1, 2, 3], 0.6), ("Middle group", [4, 5], 0.6), ("Finest group", [4], 0.6),
              ("Shared", list(range(8)), 0.3)]
     bw = prog_w * 40 / 250
@@ -1065,7 +1065,7 @@ CELL_WEIGHT_DOTS = 300  # cells drawn as dots under each box of supp_cell_weight
 
 
 def supp_cell_weights(df):
-    """The share of the top and second factor and the effective number of factors of each cell's weights."""
+    """The fraction of the top and second factor and the effective number of factors in the weights of each cell."""
     style.apply()
     colors = style.METHOD_COLORS
     series = [("scDEF", 0, "scDEF L0", colors["scDEF"]), ("scDEF", 1, "scDEF L1", colors["scDEF light"]),
@@ -1093,7 +1093,7 @@ def supp_cell_weights(df):
             ax.set_xticks(range(len(series)), [lab for _, _, lab, _ in series], fontsize=6)
             if lim is not None:
                 ax.set_ylim(*lim)
-            if q == "eff":  # boxes of log2 values, so that the whiskers are symmetric on the log axis
+            if q == "eff":  # boxes of log2 values, such that the whiskers are symmetric on the log axis
                 ax.set_yticks([0, 1, 2, 3, 4], ["1", "2", "4", "8", "16"])
                 ax.set_ylim(-0.1, None)
             if c == 0:
@@ -1109,7 +1109,7 @@ def supp_cell_weights(df):
 
 
 def supp_pc_levels(df, scen_label):
-    """Share of each principal component's variance explained by the levels of the simulated hierarchy and the batch
+    """Fraction of each principal component's variance explained by the levels of the simulated hierarchy and the batch
     (means over the five replicates)."""
     style.apply()
     colors = {"2 groups": "0.1", "4 groups": "0.45", "8 groups": "0.72", "batch": "#d62728"}

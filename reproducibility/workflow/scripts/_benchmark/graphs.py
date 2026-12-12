@@ -30,7 +30,7 @@ def render_pdf(g, pdf_path):
 
 def radial(g, m, root_point=True):
     """Lay a graph out radially around the root (Graphviz twopi). The root is drawn as a small black point, not as a
-    node of the hierarchy holding every cell."""
+    node of the hierarchy with every cell."""
     root = str(m.factor_names[-1][0])
     g.engine = "twopi"
     g.graph_attr.update(root=root, ranksep="0.9", overlap="false")
@@ -74,11 +74,11 @@ def _wrap_label(line):
 
 def hierarchy_panel(ax, m, wedged="Cell types", size="14,4.2!", fontsize="14", pad=None, wrap=False, tree=False):
     """The hierarchy at page width: factor names only, node size by number of cells, wedges by type. ``pad`` (inches)
-    keeps labels wider than their node inside the drawing, and ``wrap`` puts long names on two lines so that the
-    names of neighbouring nodes do not overlap. With ``tree``, only the edges of the tree are drawn,
+    keeps labels wider than their node inside the drawing, and ``wrap`` puts long names on two lines such that the
+    names of neighboring nodes do not overlap. With ``tree``, only the edges of the tree are drawn,
     each factor to its strongest parent with a width by its own weight on that parent, as in the other trees of the
-    paper; otherwise every weight between layers is drawn by the parent's share, and a parent that gives most of its
-    weight to one child draws the edges to its other children almost invisibly."""
+    paper; otherwise every weight between layers is drawn as a fraction of the parent's weight, and the edges to the other
+    children of a parent that gives most of its weight to one child are almost invisible."""
     import scdef as scd
     hierarchy = scd.tl.get_hierarchy(m, simplified=False) if tree else None
     g = scd.pl.make_graph(m, hierarchy=hierarchy, wedged=wedged, show_signatures=False, n_cells=True)
@@ -95,7 +95,7 @@ def hierarchy_panel(ax, m, wedged="Cell types", size="14,4.2!", fontsize="14", p
 
 
 def separate_branches(g, hierarchy, tops, margin="10"):
-    """Put the factors under each of ``tops`` in an invisible Graphviz cluster, so that dot leaves a gap of about
+    """Put the factors under each of ``tops`` in an invisible Graphviz cluster, such that dot leaves a gap of about
     ``margin`` points on each side of every branch while the nodes within a branch keep the graph's ``nodesep``."""
     def below(f):
         out = [f]

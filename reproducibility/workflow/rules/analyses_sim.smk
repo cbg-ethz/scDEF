@@ -1,9 +1,9 @@
-"""Simulation-side analyses: the simulated programmes, the ablation of scDEF's parts, the hierarchy-strength (kappa) and
+"""Simulation-side analyses: the simulated programs, the ablation of scDEF's parts, the hierarchy-strength (kappa) and
 hyperparameter grids, the true-depth grid and the extra baselines, with their supplementary figures.
 
 Settings: config/analyses_sim.yaml (key `analyses_sim`). The simulated data sets, the other methods and the scoring are
 the benchmark's (rules/benchmark_sim.smk, config/benchmarks.yaml); the cell split of the real-data ablation and the
-replication of programmes are the real-data analyses' (rules/analyses_real.smk). Every step is a rule: no environment variable, scratch
+replication of programs are the real-data analyses' (rules/analyses_real.smk). Every step is a rule: no environment variable, scratch
 script or job list decides what is computed. `analyses_sim.reuse` imports the paper's runs in place of the GPU fits and
 the long CPU runs (config/local_analyses_sim.yaml); imports copy files and link saved models, never write into them.
 """
@@ -25,7 +25,7 @@ RU = SAC["reuse"]
 
 PROG_IDS = list(PRG["ids"])
 # the data set of the program example (Supplementary Figure sims_programme_example). Not in the config:
-# a new key there changes the params of every programme fit and reruns them.
+# a new key there changes the params of every program fit and reruns them.
 PROG_EXAMPLE = "single_fs2.0_r3"
 PROG_FITS = list(PRG["scdef"]["fits"])
 XB_NMF = [f"NMF_sparse_{float(a):g}" for a in XB["alphas"]]
@@ -81,9 +81,9 @@ rule analyses_sim:
         [f for n in SIM_FIGS for f in sim_fig(n)],
 
 
-# ============================================================================================== programmes
+# ============================================================================================== programs
 rule analysis_programmes_make:
-    """A one-batch simulated data set with four simulated programmes."""
+    """A one-batch simulated data set with four simulated programs."""
     input:
         h5ad=f"{BS}/{{sim}}/input.h5ad",
         meta=f"{BS}/{{sim}}/data/meta.csv",
@@ -105,8 +105,8 @@ rule analysis_programmes_make:
 
 
 rule analysis_programmes_scdef_input:
-    """The input of the scDEF fits on a programme simulation: counts, log-normalised X and the PCA the hierarchical
-    initialisation reads, computed with a fixed number of BLAS threads (the PCA depends on it)."""
+    """The input of the scDEF fits on a program simulation: counts, log-normalized X and the PCA the hierarchical
+    initialization reads, computed with a fixed number of BLAS threads (the PCA depends on it)."""
     input:
         h5ad=f"{SA}/programmes/{{sim}}/input.h5ad",
     output:
@@ -125,7 +125,7 @@ rule analysis_programmes_scdef_input:
 
 
 rule analysis_programmes_scdef:
-    """scDEF with the default layers and with one layer on a programme simulation (GPU)."""
+    """scDEF with the default layers and with one layer on a program simulation (GPU)."""
     input:
         h5ad=f"{SA}/programmes/{{sim}}/scdef_input.h5ad",
     output:
@@ -147,7 +147,7 @@ rule analysis_programmes_scdef:
 
 
 rule analysis_programmes_method:
-    """Another method (or a sparse NMF) at one level on a programme simulation (env bench; f-scLVM on the GPU)."""
+    """Another method (or a sparse NMF) at one level on a program simulation (env bench; f-scLVM on the GPU)."""
     input:
         h5ad=f"{SA}/programmes/{{sim}}/input.h5ad",
     output:
@@ -173,7 +173,7 @@ rule analysis_programmes_method:
 
 
 rule analysis_programme_edges_fit:
-    """scDEF with the default layers on a programme simulation, saved as a full model for its edges (GPU;
+    """scDEF with the default layers on a program simulation, saved as a full model for its edges (GPU;
     Supplementary Figure sims_programme_example)."""
     input:
         h5ad=f"{SA}/programmes/{{sim}}/scdef_input.h5ad",
@@ -197,7 +197,7 @@ rule analysis_programme_edges_fit:
 
 
 rule analysis_programme_edges:
-    """The middle groups each simulated programme reaches through the edges of scDEF's graph."""
+    """The middle groups each simulated program reaches through the edges of scDEF's graph."""
     input:
         fits=[f"{SA}/programme_edges/{ds}/fit.json" for ds in PROG_IDS],
         inputs=[f"{prog_dir(ds)}/{f}" for ds in PROG_IDS for f in ("scdef_input.h5ad", "activity.npy", "truth.json")],
@@ -245,7 +245,7 @@ rule analysis_programmes_score:
 
 # ============================================================================================== ablation
 rule analysis_ablation_sim:
-    """scDEF with one part removed on a programme simulation (GPU)."""
+    """scDEF with one part removed on a program simulation (GPU)."""
     input:
         h5ad=f"{SA}/programmes/{{sim}}/scdef_input.h5ad",
     output:
@@ -679,7 +679,7 @@ rule analysis_extra_tables:
 
 
 rule analysis_extra_batch_knn:
-    """The nearest-neighbour measures of bench_sim_batch_knn for the extra baselines (Supplementary Figure
+    """The nearest-neighbor measures of bench_sim_batch_knn for the extra baselines (Supplementary Figure
     extra_baselines A, B)."""
     input:
         h5ad=[f"{BS}/{s}/input.h5ad" for s in SIM_DISTINCT],
@@ -724,7 +724,7 @@ rule analysis_extra_gather:
 
 # ============================================================================================== figures
 SIM_FIG_SPECS = {
-    # one programme data set (low similarity; PROG_EXAMPLE), drawn with scd.pl.programmes
+    # one program data set (low similarity; PROG_EXAMPLE), drawn with scd.pl.programmes
     "supp_sims_programme_example": dict(
         input=dict(edges=f"{SA}/programme_edges/programme_edges.csv", fit=f"{SA}/programme_edges/{PROG_EXAMPLE}/fit.json",
                    data=f"{SA}/programmes/{PROG_EXAMPLE}/scdef_input.h5ad", h5ad=f"{SA}/programmes/{PROG_EXAMPLE}/input.h5ad",
@@ -894,7 +894,7 @@ if RU.get("extra_root") and RU.get("extra_methods"):
 
 # ============================================================================================== true-depth grid
 # Hierarchies of 2 and 4 nested levels beside the benchmark's 3 (config analyses_sim.depth):
-# its own generator, preparation, check and figure, so that no rule of the other grids changes. The fits and scores
+# its own generator, preparation, check and figure, such that no rule of the other grids changes. The fits and scores
 # reuse grid_fit.py and grid_score.py (wildcard `hsim`, read by grid_fit.py for the record).
 DEP = SAC["depth"]
 DEP_IDS = [_sid.depth_id(b, d) for d in DEP["depths"] for b in DEP["bases"]]

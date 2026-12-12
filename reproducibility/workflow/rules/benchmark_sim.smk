@@ -192,7 +192,7 @@ rule bench_sim_prepare:
 
 
 rule bench_sim_scdef_input:
-    """The input of the scDEF fits: counts, log-normalised X and the PCA the hierarchical initialisation reads."""
+    """The input of the scDEF fits: counts, log-normalized X and the PCA the hierarchical initialization reads."""
     input:
         h5ad=f"{BS}/{{sim}}/input.h5ad",
     output:
@@ -286,7 +286,7 @@ rule bench_sim_decompose:
 
 # --------------------------------------------------------------------------- other methods and Ward baselines
 rule bench_sim_method:
-    """One other method on one simulated data set; seed = replicate; f-scLVM on log-normalised counts."""
+    """One other method on one simulated data set; seed = replicate; f-scLVM on log-normalized counts."""
     input:
         h5ad=f"{BS}/{{sim}}/input.h5ad",
     output:
@@ -456,7 +456,7 @@ rule bench_sim_gather:
 
 # --------------------------------------------------------------------------- analyses
 rule bench_sim_cell_weights:
-    """The distribution of each cell's factor weights (scDEF layers 0 and 1, NMF, scHPF) over the 30 data sets."""
+    """The distribution of the factor weights of each cell (scDEF layers 0 and 1, NMF, scHPF) over the 30 data sets."""
     input:
         fits=[sim_fit_token(s, "scDEF") for s in SIM_IDS],
         scdef_inputs=[f"{BS}/{s}/scdef_input.h5ad" for s in SIM_IDS],
@@ -481,7 +481,7 @@ rule bench_sim_cell_weights:
 
 
 rule bench_sim_pc_levels:
-    """For each PC of the PCA embedding, the share of its variance explained by each level and the batch."""
+    """For each PC of the PCA embedding, the fraction of its variance explained by each level and the batch."""
     input:
         h5ad=[f"{BS}/{s}/input.h5ad" for s in SIM_IDS],
         latent=[f"{sim_method_dir(s, 'PCA')}/latent0.npy" for s in SIM_IDS],
@@ -530,8 +530,8 @@ rule bench_sim_layer_batches:
 
 
 # --------------------------------------------------------------------------- figures
-# Shared and batch-specific groups from the nearest neighbours of each representation.
-# k: the number of neighbours of the scoring's neighbour graph (scanpy's default). nSBM has no representation.
+# Shared and batch-specific groups from the nearest neighbors of each representation.
+# k: the number of neighbors of the scoring's neighbor graph (scanpy's default). nSBM has no representation.
 BATCH_KNN_K = 15
 BATCH_KNN_METHODS = [m for m in BC["methods"]["multi_batch"] if m != "nSBM"]
 BATCH_KNN_SCDEF = ["scDEF", "scDEF_decomposed"]
@@ -547,7 +547,7 @@ def batch_knn_datasets(methods, method_dir, with_scdef):
 
 
 rule bench_sim_batch_knn:
-    """Shared and batch-specific groups from the nearest neighbours of each representation, on the data sets with
+    """Shared and batch-specific groups from the nearest neighbors of each representation, on the data sets with
     distinct batches (_benchmark.evaluation.knn_batch_groups)."""
     input:
         h5ad=[f"{BS}/{s}/input.h5ad" for s in SIM_DISTINCT],
@@ -663,7 +663,7 @@ if REUSE_B.get("sim_root") and REUSE_B.get("sim_fits"):
 
     rule bench_sim_import_fit:
         """Import a kept scDEF fit or decomposition of an earlier run: its fit log copied, its model linked (a relative
-        link that Snakemake does not know, so that nothing is written into the source)."""
+        link that Snakemake does not know, such that nothing is written into the source)."""
         output:
             log=f"{BS}/{{sim}}/scdef/{{label}}/best/fits.json",
         params:

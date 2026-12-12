@@ -461,7 +461,7 @@ def _resolve_decompose_batch_kwargs(
     the per-batch Gamma prior that ``cell_scale`` shrinks toward (``batch_lib_ratio``);
     it is gene-independent and can therefore only carry sequencing depth. The **gene
     side** gives ``gene_scale`` one row per batch; it is gene-specific and can absorb
-    gene programmes. Decomposition wants the gene side *off* -- that is the whole point
+    gene programs. Decomposition wants the gene side *off* -- that is the whole point
     of pushing structure into the L0 factors -- but there is no reason to also discard
     the depth prior.
 
@@ -635,9 +635,9 @@ def decompose_batch_effects(
       gene-*independent* per-batch multiplier.
 
     Only the gene side must go. A gene-specific term can express a gene
-    programme, so leaving it in place would let it re-absorb exactly the
+    program, so leaving it in place would let it re-absorb exactly the
     structure this function is trying to surface in the L0 factors. A
-    gene-independent term cannot express a programme at all — it is one number
+    gene-independent term cannot express a program at all — it is one number
     per batch, so the most it can represent is sequencing depth. Historically
     both were discarded together; ``batch_cell_scale=True`` (the default) now
     keeps the cell side.
@@ -720,7 +720,7 @@ def decompose_batch_effects(
             * an explicit ``(n_genes,)`` array.
         batch_dispersion: experimental. If True, and the decomposed model keeps the batch key
             (``batch_cell_scale``) under the negative binomial, keep the reference's inverse dispersion of each
-            batch, which is one number per batch shared by all genes and so cannot carry a gene programme, instead
+            batch, which is one number per batch shared by all genes and so cannot describe a gene program, instead
             of their mean (the default, False).
         **fit_kwargs: additional keyword arguments forwarded to ``_learn``.
 

@@ -221,10 +221,10 @@ def build_transition_paths(
     """Build transition paths on a soft inter-layer factor graph.
 
     Unlike [`build_differentiation_paths`][scdef.tl.build_differentiation_paths], which only
-    walks upward, a transition path rises from the source through its parents to an
-    ancestor it shares with the target and descends from there to the target — the shape
-    a transition between two states takes. A path never descends and then rises again, so
-    it cannot pass through another factor of the terminal layer.
+    goes up the hierarchy, a transition path goes up from the source through its parents to
+    an ancestor it shares with the target, and down from there to the target, as a transition
+    between two states would. A path never goes down and then up again, so it cannot pass
+    through another factor of the terminal layer.
 
     De novo mode: ``sources=None`` and ``targets=None`` -> all terminal pairs.
     Targeted mode: provide both ``sources`` and ``targets`` factor-name lists.
@@ -324,7 +324,7 @@ def build_transition_paths(
                 continue
             rising = layer_of[nxt] > layer_of[current]
             if rising and descending:
-                continue  # rise, then fall: never up again after a step down
+                continue  # never up again after a step down
             visited.add(nxt)
             path.append(nxt)
             _dfs(nxt, target, visited, path, collected, descending or not rising)
@@ -345,7 +345,7 @@ def build_transition_paths(
             scored.append((prod, p))
         # Shortest first: the path through the lowest common ancestor is the specific one
         # (a higher apex covers more of the data); the weight product breaks ties. Edge
-        # weights can exceed 1, so ranking by the product alone favoured longer paths.
+        # weights can exceed 1, so ranking by the product alone favored longer paths.
         scored.sort(key=lambda x: (len(x[1]), -x[0]))
         keep = scored[: int(max_paths_per_pair)]
 
@@ -410,27 +410,26 @@ def score_paths(
       - ``adata.obsm[f"{prefix}_affinities"]`` (n_cells, n_paths)
       - per-path summary table in ``adata.uns[paths_key]["path_stats"]``.
 
-    *Position* is how far along a path a cell sits; *affinity* is how well the path
-    describes that cell at all. Read them together — a position is only meaningful
-    for a cell whose affinity is high.
+    *Position* is how far along a path a cell is, and *affinity* is how well the path
+    describes the cell. A position is meaningful only for a cell with a high affinity.
 
-    Differentiation paths (top to leaf): the position is the cell's normalised
-    weight on the path's node, averaged over the path's layers that have more than
-    one factor: 1 when the cell's weight stays on the path at every layer, and
-    lower the higher up the cell's weight leaves the path. A layer with a single
-    factor, such as a single root, is left out, as its normalised weight is 1 for
-    every cell. The affinity is the share of the cell's total score that falls
+    Differentiation paths (top to leaf): the position is the normalized weight of the cell
+    on the node of the path, averaged over the layers of the path that have more than
+    one factor. It is 1 when the weight of the cell stays on the path at every layer, and
+    lower the higher up the weight of the cell leaves the path. A layer with a single
+    factor, such as a single root, is left out, as its normalized weight is 1 for
+    every cell. The affinity is the fraction of the total score of the cell that is
     on the path.
 
     Transition paths (a terminal factor, up to a shared ancestor, down to another
-    terminal factor): the position uses only the path's terminal-layer nodes, the
-    source at 0 and the target at 1, weighted by the cell's normalised weights on
-    them, because an ancestor carries weight for every cell under it and would pull
-    every cell to the middle. The affinity is the cell's normalised weight on the
-    path's apex (its node in the highest layer), the lineage that connects the two
-    states, read through the tree: the share of the cell's terminal-layer weight on
+    terminal factor): the position uses only the terminal-layer nodes of the path, the
+    source at 0 and the target at 1, weighted by the normalized weights of the cell on
+    them, because an ancestor has weight in every cell under it and would place
+    every cell in the middle. The affinity is the normalized weight of the cell on the
+    apex of the path (its node in the highest layer), the lineage that connects the two
+    states, read through the tree: the fraction of the terminal-layer weight of the cell on
     the terminal factors whose strongest-parent chain reaches the apex, as
-    [`make_graph`][scdef.pl.make_graph] draws it. It lies in ``[0, 1]`` whatever the
+    [`make_graph`][scdef.pl.make_graph] draws it. It is in ``[0, 1]`` independently of the
     length of the path. Cells in other factors below the apex, such as intermediate
     states, keep a high affinity and are placed by their remaining weight on the
     source and target. A path through a high apex covers much of the data, so the
@@ -478,7 +477,7 @@ def score_paths(
         )
         for i in range(model.n_layers)
     }
-    # Transition paths always use weights normalised within each layer (shares).
+    # Transition paths always use weights normalized within each layer (fractions).
     share_mats = {
         i: _layer_score_matrix(
             model, layer_idx=i, normalize_per_layer=True, eps=float(eps)
@@ -597,17 +596,17 @@ def multilevel_paga(
 ) -> None:
     """Compute and cache multilevel PAGA results for plotting.
 
-    Runs PAGA once per layer over a single shared neighbourhood graph, so the
+    Runs PAGA once per layer over a single shared neighborhood graph, so the
     coarse and fine graphs describe the same cells at different resolutions. Plot
     the cached result with [`scdef.pl.multilevel_paga`][scdef.pl.multilevel_paga].
 
     Args:
-        model: fitted scDEF model, annotated so that ``adata.obs`` carries the layer
+        model: fitted scDEF model, annotated such that ``adata.obs`` has the layer
             assignment columns.
-        neighbors_rep: ``adata.obsm`` representation the neighbourhood graph is built
+        neighbors_rep: ``adata.obsm`` representation the neighborhood graph is built
             from. The layer-0 scores by default.
         layers: layer indices to run, coarsest first. Defaults to every layer with
-            more than one factor — a single-factor layer has no graph to draw.
+            more than one factor, as a single-factor layer has no graph to draw.
         reuse_pos: initialize each layer's layout from the previous, coarser one, so
             a group stays in roughly the same place as resolution increases and the
             layers can be read side by side.

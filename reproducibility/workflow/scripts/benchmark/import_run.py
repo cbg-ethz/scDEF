@@ -1,7 +1,7 @@
 """Import the result of an earlier run in place of computing it (rules bench_*_import_*; config benchmarks.reuse).
 
 Files are copied from the source (which is only read). A model directory, too large to copy, is linked: a relative
-symbolic link next to the declared token, which Snakemake does not know, so that nothing is written into the
+symbolic link next to the declared token, which Snakemake does not know, such that nothing is written into the
 source."""
 import os
 import shutil

@@ -1054,7 +1054,7 @@ def test_first_fit_does_not_collapse_layer_sizes(monkeypatch):
 
 
 def test_refit_sanitize_keeps_two_layers_when_all_widths_equal():
-    # a refit whose upper layers all have the width of L0 keeps two layers, so that the warm start does not fail
+    # a refit whose upper layers all have the width of L0 keeps two layers, such that the warm start does not fail
     # ("Collapsed hierarchy must keep at least two layers")
     model = _make_model_with_pmeans([3, 3, 3, 1])
     sizes, old_keep = model._sanitize_refit_layer_sizes([3, 3, 3, 3], [0, 1, 2, 3])

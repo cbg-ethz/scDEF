@@ -1,5 +1,5 @@
-"""One programme simulation (rule analysis_programmes_make): the benchmark input of a one-batch simulated data set with
-250 new genes, 160 of them in four programmes active in a share of the cells of a group."""
+"""One program simulation (rule analysis_programmes_make): the benchmark input of a one-batch simulated data set with
+250 new genes, 160 of them in four programs active in a fraction of the cells of a group."""
 import os
 import sys
 

@@ -1,10 +1,10 @@
-"""Supplementary figure healthy_tumour (supp_healthy_tumour): healthy and tumour colon epithelium integrated across
+"""Supplementary figure healthy_tumour (supp_healthy_tumour): healthy and tumor colon epithelium integrated across
 patients (the measures of rule healthy_tumour_measure).
 
-A per layer, the AUC of the single factor that best separates tumour from normal; B the number of genes carrying
-half of that factor's gene weight; C the tumour epithelium of one patient and the normal epithelium of another as two
+A per layer, the AUC of the single factor that best separates tumor from normal; B the number of genes that make up
+half of that factor's gene weight; C the tumor epithelium of one patient and the normal epithelium of another as two
 batches (rule analysis_healthy_tumour_pair): per layer, the AUC of A for the models without and with the tissue as
-the batch annotation. The share of genes differentially expressed between tumour and normal, a
+the batch annotation. The fraction of genes differentially expressed between tumor and normal, a
 single number, is given in the caption (it stays in the numbers file); the AUCs
 are points on the full range 0 to 1.
 Text in the figure is in US spelling, as the paper."""
@@ -31,7 +31,7 @@ res = json.load(open(sm.input.measures))
 L = sorted(int(k) for k in res["best_factor"] if res["best_factor"][k]["n_factors"] > 1)
 lab = [f"Layer {i}" for i in L]
 pair = json.load(open(sm.input.pair))
-de = res["de"]                      # the share of genes differentially expressed is given in the caption (no panel)
+de = res["de"]                      # the fraction of genes differentially expressed is given in the caption (no panel)
 fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.3), gridspec_kw=dict(width_ratios=[1.0, 1.0, 1.35]))
 fig.subplots_adjust(left=0.08, right=0.99, bottom=0.27, top=0.88, wspace=0.45)
 

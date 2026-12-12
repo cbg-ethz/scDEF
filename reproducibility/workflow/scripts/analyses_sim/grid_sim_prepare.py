@@ -1,6 +1,6 @@
 """The benchmark input of one extra simulation of the hyperparameter grid (rule analysis_grid_sim_prepare): the
 benchmark's preparation (_benchmark.simulation: nesting check, filters, labels, markers, ground truth) of a data set whose
-id carries its de_prob."""
+id contains its de_prob."""
 import os
 import sys
 

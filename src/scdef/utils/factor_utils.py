@@ -17,7 +17,7 @@ def compute_factor_obs_association_score(
 
     The F-score of the cells assigned to the factor at its layer against the cells
     with ``obs_key == obs_val``. Computed from the two ``obs`` columns, without
-    slicing the AnnData (which made labelling a large data set take minutes).
+    slicing the AnnData (which made labeling a large data set take minutes).
     """
     from .score_utils import compute_fscore
 

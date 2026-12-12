@@ -30,7 +30,7 @@ def load_input(path):
     a = sc.read_h5ad(path)
     counts = a.layers["counts"]
     counts = counts.toarray() if hasattr(counts, "toarray") else np.asarray(counts)
-    a.layers["counts"] = counts.astype(np.float64)       # the 2024 inputs held dense counts
+    a.layers["counts"] = counts.astype(np.float64)       # the 2024 inputs contained dense counts
     a.X = a.layers["counts"].copy()
     return a
 
@@ -58,8 +58,8 @@ def lognorm(a, target_sum):
 
 
 def scaled(a, target_sum, max_value):
-    """f-scLVM's input on the real data (the X of the 2024 prepared inputs): log-normalised, depth and mitochondrial
-    share regressed out (n_counts for planaria), scaled."""
+    """f-scLVM's input on the real data (the X of the 2024 prepared inputs): log-normalized, depth and mitochondrial
+    fraction regressed out (n_counts for planaria), scaled."""
     import scanpy as sc
     lognorm(a, target_sum)
     if "pct_counts_mt" in a.obs:
@@ -108,7 +108,7 @@ def assemble(level_outputs, prefix="h"):
 
 # --------------------------------------------------------------------------- one level of each method
 def leiden_level(a, resolution):
-    """PCA: the 2024 run_unintegrated (PCA, neighbours, Leiden, Wilcoxon on X), recomputed at every resolution."""
+    """PCA: the 2024 run_unintegrated (PCA, neighbors, Leiden, Wilcoxon on X), recomputed at every resolution."""
     import scanpy as sc
     sc.tl.pca(a)
     latent = a.obsm["X_pca"]
@@ -119,7 +119,7 @@ def leiden_level(a, resolution):
 
 
 def embedded_level(a, latent, rep, resolution):
-    """scVI, Harmony, Scanorama: neighbours on a fixed embedding (once), Leiden, Wilcoxon on X."""
+    """scVI, Harmony, Scanorama: neighbors on a fixed embedding (once), Leiden, Wilcoxon on X."""
     import scanpy as sc
     a.obsm[rep] = latent
     if "neighbors" not in a.uns:
@@ -210,8 +210,8 @@ def harmony(a, batch_key, seed):
 
 
 def nsbm(a, batch_key, seed, min_share):
-    """The 2024 run_nsbm with schist's defaults: PCA, neighbours (on Harmony with a batch key), nested SBM; the
-    levels from the finest whose mean cluster holds more than min_share of the cells and has no singleton."""
+    """The 2024 run_nsbm with schist's defaults: PCA, neighbors (on Harmony with a batch key), nested SBM; the
+    levels from the finest whose mean cluster has more than min_share of the cells and has no singleton."""
     import scanpy as sc
     import schist as scs
     a = a.copy()
@@ -239,7 +239,7 @@ def nsbm(a, batch_key, seed, min_share):
 # --------------------------------------------------------------------------- one method
 def run(method, a, batch_key, seed, cfg, info, fsclvm_input="scaled"):
     """Run one method on the gene-selected input; returns (2024 output dict, runtime in seconds), timed around the
-    method as the 2024 run_*.py (gene selection and normalisation excluded)."""
+    method as the 2024 run_*.py (gene selection and normalization excluded)."""
     import scanpy as sc
     ts = cfg["target_sum"]
     sweep = cfg["leiden_sweep"] if cfg["sweep"].get(method) == "leiden" else cfg["factor_sweep"]
@@ -266,7 +266,7 @@ def run(method, a, batch_key, seed, cfg, info, fsclvm_input="scaled"):
     elif method == "nSBM":
         lognorm(a, ts)
         t = time.time()
-        # graph-tool reads the seed 0 as a request for an entropy seed, and schist then also leaves the minimisation
+        # graph-tool reads the seed 0 as a request for an entropy seed, and schist then also leaves the minimization
         # multithreaded, so a run with seed 0 cannot be reproduced; such runs get cfg["nsbm_seed_for_zero"] instead
         nsbm_seed = cfg["nsbm_seed_for_zero"] if int(seed) == 0 else seed
         info["nsbm_seed"] = int(nsbm_seed)
@@ -304,7 +304,7 @@ def run(method, a, batch_key, seed, cfg, info, fsclvm_input="scaled"):
         latent = model.get_latent_representation()
         info["scvi_epochs"] = int(len(model.history["elbo_train"]))
         info["torch_device"] = "cuda" if torch.cuda.is_available() else "cpu"
-        lognorm(a, ts)                                     # Wilcoxon on log-normalised counts
+        lognorm(a, ts)                                     # Wilcoxon on log-normalized counts
         levels = [embedded_level(a, latent, "X_scVI", r) for r in sweep]
     else:
         raise ValueError(f"unknown method {method}")
@@ -329,8 +329,8 @@ def write_json(obj, path):
 
 
 def save(outs, var_names, obs_names, d, info, n_genes_saved):
-    """outputs.json (assignments, signatures truncated, score names, sizes, genes, cells), scores.npz (every gene's
-    score per cluster or factor), latent0.npy (the finest level's latent space)."""
+    """outputs.json (assignments, signatures truncated, score names, sizes, genes, cells), scores.npz (the score of
+    every gene per cluster or factor), latent0.npy (the finest level's latent space)."""
     os.makedirs(d, exist_ok=True)
     sig = {k: list(map(str, v[:n_genes_saved])) for k, v in outs["signatures"].items()}
     names = list(outs["scores"].keys())
@@ -427,9 +427,9 @@ def ward_assemble(levels, level_scores, level_sigs, latent):
 
 
 def ward(a, latent, sizes, testable_only, groups=None):
-    """Ward linkage on the cells' coordinates (or, with `groups`, on the cells placed at their group's mean: level 0 is
+    """Ward linkage on the coordinates of the cells (or, with `groups`, on the cells placed at their group's mean: level 0 is
     the groups, the levels above cut at `sizes[1:]` capped at the number of groups), cut at `sizes`; Wilcoxon
-    signatures on the log-normalised counts in a.X at every level. Returns (outputs, requested sizes, cut sizes)."""
+    signatures on the log-normalized counts in a.X at every level. Returns (outputs, requested sizes, cut sizes)."""
     from scipy.cluster import hierarchy as sch
     if groups is None:
         req = [int(s) for s in sizes]

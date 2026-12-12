@@ -67,7 +67,7 @@ def signature_stability(m):
 def relevance_panels(ax_c, ax_d, m, assessed):
     """BRD of every layer-0 factor of the final fit, and against the sparsity (Gini) of its loadings; the factors kept,
     removed by the predictive check (``assessed``: the layer-0 factors that the last filter kept and the check assessed)
-    and removed by the last filter marked apart, so that the counts agree with E. Axis labels as scd.pl.gini_brd and scd.pl.relevance draw them."""
+    and removed by the last filter marked apart, such that the counts agree with E. Axis labels as scd.pl.gini_brd and scd.pl.relevance draw them."""
     brd = np.asarray(m.pmeans["brd"]).ravel()
     W = np.asarray(m.pmeans[f"{m.layer_names[0]}W"])
     gini = np.array([scd.utils.score_utils.gini(W[k]) for k in range(W.shape[0])])

@@ -25,8 +25,8 @@ information about cell identity.
 
 ## Model construction
 
-These build a new `scDEF` from an existing one — or, for `from_hierarchy`, from a
-hierarchy that need not come from a fitted model. Each is also available as a
+These build a new `scDEF` from an existing one or, for `from_hierarchy`, from a
+hierarchy that does not necessarily come from a fitted model. Each is also available as a
 classmethod on `scDEF` (for example `scdef.scDEF.decompose_batch_effects`), which
 forwards to the function documented here.
 
@@ -62,9 +62,9 @@ preferred over calling the model's own `filter_factors` directly.
 
 ### Gene signatures
 
-Gene signatures per factor. scDEF can call a signature statistically — keeping the
-genes whose posterior loading exceeds a threshold with a given confidence — rather
-than simply taking the top N.
+Gene signatures per factor. scDEF can call a signature statistically, keeping the
+genes whose posterior loading exceeds a threshold with a given confidence, rather
+than taking the top N.
 
 | | |
 |---|---|
@@ -72,7 +72,7 @@ than simply taking the top N.
 | [`scdef.tl.set_confident_signatures`](tl.set_confident_signatures.md) | Precompute and cache confident signatures/scores for all layers. |
 | [`scdef.tl.get_confident_signatures`](tl.get_confident_signatures.md) | Get confidence-based signatures per factor using posterior mean/variance. |
 | [`scdef.tl.get_stored_confident_signatures`](tl.get_stored_confident_signatures.md) | Load precomputed confident signatures (and optional scores) from cache. |
-| [`scdef.tl.get_biological_signature`](tl.get_biological_signature.md) | Gene signature of the top-layer factor — the programme every cell shares. |
+| [`scdef.tl.get_biological_signature`](tl.get_biological_signature.md) | Gene signature of the top-layer factor, the program shared by every cell. |
 | [`scdef.tl.get_technical_signature`](tl.get_technical_signature.md) | Consensus gene signature over the factors flagged as technical. |
 | [`scdef.tl.get_global_signature`](tl.get_global_signature.md) | Consensus gene signature over global layer-0 factors. |
 | [`scdef.tl.gsea`](tl.gsea.md) | Run Enrichr pathway enrichment for cached signatures across layers. |

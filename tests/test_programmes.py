@@ -182,7 +182,7 @@ def test_programmes_into_a_subplot_spec(tmp_path):
 
 
 def test_programmes_two_groupby_columns(tmp_path):
-    """Grouped by two columns: one colour strip each, populations ordered by the first column then the second, pies
+    """Grouped by two columns: one color strip each, populations ordered by the first column then the second, pies
     split by another column, and no mean-weight panel."""
     import matplotlib
 
@@ -212,7 +212,7 @@ def test_programmes_two_groupby_columns(tmp_path):
         strip_labels=["cell type", "batch"],
         show=False,
     )
-    # graph, cell weights, strips and colour bar: no mean-weight panel
+    # graph, cell weights, strips and color bar: no mean-weight panel
     assert len(fig.axes) == 4 and not any(
         a.get_xlabel() == "mean weight" for a in fig.axes
     )
@@ -221,7 +221,7 @@ def test_programmes_two_groupby_columns(tmp_path):
     ][0]
     img = strips.images[0].get_array()
     assert img.shape[0] == 2  # one strip per column
-    # the batch strip is in the batch colours, the cells of t2 come first
+    # the batch strip is in the batch colors, the cells of t2 come first
     assert {tuple(np.round(c, 3)) for c in img[1].reshape(-1, 3)} <= {
         tuple(np.round(matplotlib.colors.to_rgb(c), 3))
         for c in adata.uns["batch_colors"]
@@ -236,7 +236,7 @@ def test_programmes_two_groupby_columns(tmp_path):
 
 def test_programmes_annotate_strips_and_sort_cells_by():
     """``annotate`` adds a strip per column without grouping the cells, and ``sort_cells_by`` orders the cells that
-    share their largest factor by that column, so that its values form contiguous stretches within each factor.
+    share their largest factor by that column, such that its values form contiguous stretches within each factor.
     """
     import matplotlib
 
@@ -282,7 +282,7 @@ def test_programmes_annotate_strips_and_sort_cells_by():
         and a.get_xlabel() == "cells"
     ][0]
     assert len(heat.lines) == 1
-    # donor colours, and within the cells of a condition that share their largest factor, the donors are contiguous
+    # donor colors, and within the cells of a condition that share their largest factor, the donors are contiguous
     rgb = {
         tuple(np.round(matplotlib.colors.to_rgb(c), 3)): d
         for d, c in zip(["d1", "d2", "d3"], adata.uns["donor_colors"])
@@ -306,7 +306,7 @@ def test_programmes_annotate_strips_and_sort_cells_by():
 
 def test_programmes_cell_order_cluster():
     """``cell_order="cluster"`` orders the cells of each population by the leaves of a Ward clustering of their
-    normalised weights on all factors of the layer, and keeps the populations apart."""
+    normalized weights on all factors of the layer, and keeps the populations apart."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -359,7 +359,7 @@ def test_programmes_cell_order_cluster():
 
 
 def test_programmes_gene_colors():
-    """``gene_colors`` colours the named genes in the labels of the rows and of the nodes, and only them."""
+    """``gene_colors`` colors the named genes in the labels of the rows and of the nodes, and only them."""
     import matplotlib
 
     matplotlib.use("Agg")

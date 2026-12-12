@@ -43,7 +43,7 @@ def placement(m):
 
 
 def uncorrected_embedding(adata):
-    """The tutorials' scanpy embedding: normalise, log, regress out depth and mt, scale, PCA, 10-neighbour graph on
+    """The tutorials' scanpy embedding: normalize, log, regress out depth and mt, scale, PCA, 10-neighbor graph on
     40 PCs, UMAP, Leiden at resolution 1."""
     a = adata.copy()
     a.X = a.layers["counts"].copy()
@@ -139,7 +139,7 @@ fc.write_json(numbers, sm.output.numbers)
 
 tree_model = {"batch": ref, "decomposed": dec, "nobatch": nob}[spec["tree"]]
 tree_token = {"batch": sm.input.batch, "decomposed": sm.input.decomposed, "nobatch": sm.input.nobatch}[spec["tree"]]
-bcol = fc.batch_colors(tree_model.adata.obs["batch"].astype(str).unique())     # the pies in the colours of A-C
+bcol = fc.batch_colors(tree_model.adata.obs["batch"].astype(str).unique())     # the pies in the colors of A-C
 tree_model.adata.uns["batch_colors"] = [bcol[str(b)] for b in tree_model.adata.obs["batch"].cat.categories]
 scd.tl.set_confident_signatures(tree_model)      # filtering clears them; make_graph needs them
 labels = graphs.factor_labels(tree_model)

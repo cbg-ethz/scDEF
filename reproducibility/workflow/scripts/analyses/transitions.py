@@ -1,7 +1,7 @@
 """Transition paths across the hierarchy on the PBMC fits.
 
 For each case (config/picks.yaml, transitions): the layer-0 factor with the most cells of the source (target) label,
-the shortest transition path between them that rises from the source to a shared ancestor and falls to the target
+the shortest transition path between them that goes up from the source to a shared ancestor and down to the target
 (never through another layer-0 factor, as scd.tl.build_transition_paths enforces), score_paths, and the cells at affinity >= min_affinity. Pass criteria: at least min_cells cells of each
 label; source median position below source_max_position and target above target_min_position; Spearman of position
 with diffusion pseudotime on the same cells at least min_spearman; cases with extra "auc" also need an AUC of position

@@ -6,7 +6,7 @@
 - brd_grid, structure_grid, the prior shape (supp_prior_shape).
 
 The paper's figures were drawn with two sets of rcParams: the factor-evaluation family (``_benchmark.style.RC``) and the
-grids (``RC_GRIDS``; the hyperparameter grids with 6.5 pt titles). They are kept apart so that each figure renders as in
+grids (``RC_GRIDS``; the hyperparameter grids with 6.5 pt titles). They are kept apart such that each figure renders as in
 the paper. Box plots and panel letters are
 ``_benchmark.style``'s.
 """
@@ -100,8 +100,8 @@ OWN_HATCH = "//////"
 
 
 def supp_readouts(sim):
-    """The simulated programmes recovered by scDEF, NMF and f-scLVM with the genes of each factor ranked by the
-    factor's own gene scores (hatched) and by the factor's fraction of each gene's total score (filled)."""
+    """The simulated programs recovered by scDEF, NMF and f-scLVM with the genes of each factor ranked by the
+    factor's own gene scores (hatched) and by the factor's fraction of the total score of each gene (filled)."""
     _rc(style.RC)
     fig = plt.figure(figsize=(7.2, 2.8))
     gs = fig.add_gridspec(1, 1, left=0.08, right=0.99, top=0.85, bottom=0.24)
@@ -155,8 +155,8 @@ def _ablation_boxes(ax, get, colors, labels=False, store=None):
 
 
 def supp_ablation(P, F):
-    """The full model against the model without its hierarchy, BRD, ARD, or BRD and ARD, on the ten programme
-    simulations. Full model in scDEF green, ablations in grey. The PBMC panels are supp_ablation_real."""
+    """The full model against the model without its hierarchy, BRD, ARD, or BRD and ARD, on the ten program
+    simulations. Full model in scDEF green, ablations in gray. The PBMC panels are supp_ablation_real."""
     _rc(style.RC)
     colors = dict(COLORS, ablation=ABLATION_COLOR)
     numbers = dict(A={}, B={}, C={}, D={})
@@ -195,7 +195,7 @@ def supp_ablation(P, F):
             style.letter(fig, ax, "B")
         else:
             ax.set_yticklabels([])
-    # C: every layer-0 factor, and those that match a simulated group or programme or nothing (SA.matched_layer0)
+    # C: every layer-0 factor, and those that match a simulated group or program or nothing (SA.matched_layer0)
     top = max(F.n_l0.max(), 1)
     for c, (col, title) in enumerate((("n_l0", "All"), ("n_l0_matched", "Matched"), ("n_l0_unmatched", "Unmatched"))):
         ax = fig.add_subplot(gC[c])
@@ -280,15 +280,15 @@ def extra_knn_means(knn_all, knn_extra):
 
 def supp_extra_baselines(knn_all, knn_extra, programs_extra, programs):
     """(A) the mixing of the shared groups (BRAS) and the separation of the batch-specific groups (isolated labels) on
-    four distinct batches, one box per setting, at low and high similarity (benchmark_figures.metric_box_row); (B) the programme genes recovered by NMF without and
-    with the L1 penalty, and by scDEF (share readout)."""
+    four distinct batches, one box per setting, at low and high similarity (benchmark_figures.metric_box_row); (B) the program genes recovered by NMF without and
+    with the L1 penalty, and by scDEF (`share` readout)."""
     from .benchmark_figures import metric_box_row
     _rc(style.RC)
     gm = extra_knn_means(knn_all, knn_extra)
     d = pd.concat([knn_all, knn_extra])
     fig = plt.figure(figsize=(7.2, 5.0))
     G = fig.add_gridspec(2, 1, height_ratios=[1.0, 0.95], hspace=0.95, left=0.07, right=0.99, top=0.94, bottom=0.11)
-    rows = [("scDEF", "scDEF", GREEN, "o")] + POINTS   # labelled "scDEF"
+    rows = [("scDEF", "scDEF", GREEN, "o")] + POINTS   # labeled "scDEF"
     nums_a = []
     axs = metric_box_row(fig, G[0], d, rows, nums_a)   # as Supplementary Figure sims_batch_groups A
     style.letter(fig, axs[0], "A", dx=0.055)
@@ -535,7 +535,7 @@ def kappa_grid(df, weights):
     for j, sim in enumerate(("High", "Low")):
         sub = long[long["similarity"] == sim]
         _column(axs[j, :], sub, weights, "multiplier of $\\kappa$", True, {}, default=1.0, measures=measures)
-    # every value ticked, every other one labelled: 0.1 and 0.3 overlap at this width
+    # every value ticked, every other one labeled: 0.1 and 0.3 overlap at this width
     for ax in axs[-1, :]:
         ax.set_xticks(weights, [f"{float(v):g}" if i % 2 == 0 else "" for i, v in enumerate(weights)])
     if not has_auprc:
@@ -595,11 +595,11 @@ def brd_grid(df, grids, de_probs):
                 ax[-1].set_xticks(vals, [f"{v:g}" for v in vals])
                 ax[-1].margins(x=0.25)
                 continue
-            # every value is ticked and only 1 and the largest value labelled, since the labels overlap at this width
+            # every value is ticked and only 1 and the largest value labeled, since the labels overlap at this width
             lab = [_pow10(v) if np.isclose(v, 1) or v == vals[-1] else "" for v in vals]
             ax[-1].set_xticks(vals, lab)
             if lab[0] and lab[-1]:
-                ax[-1].margins(x=0.35)           # labels at both ends: keep them off the neighbouring columns
+                ax[-1].margins(x=0.35)           # labels at both ends: keep them off the neighboring columns
         if g == "dense":
             # the three columns share the y axis: tick the factors per layer to the largest of the group
             top = max(max(json.loads(s)[:-1] or [1]) for s in _dense_rows(df, None)["layer_sizes"])
@@ -649,18 +649,18 @@ def shape_grid(df, grids):
         _column(axs[j, :], sub, grids[g]["values"], "prior shape", True,
                 numbers.setdefault(g, {}).setdefault(sim, {}),
                 default=grids[g]["default"] if grids[g]["default"] is not None else SHAPE_DEFAULT)
-    # every value ticked, every other one labelled: 0.01 and 0.03 overlap at this width
+    # every value ticked, every other one labeled: 0.01 and 0.03 overlap at this width
     vals = grids[g]["values"]
     for ax in axs[-1, :]:
         ax.set_xticks(vals, [f"{v:g}" if i % 2 == 0 else "" for i, v in enumerate(vals)])
     _finish_wide(fig, axs, ("High", "Low"), "prior shape", MEASURES)
     return fig, numbers
 
-# =========================================================================== the programmes of one data set
+# =========================================================================== the programs of one data set
 PROG_NAMES = {"branchA": "top-branch program", "branchB": "middle-group program", "substate": "finest-group program",
               "cross": "shared program"}
 # the finest and middle groups of the simulation numbered as in the tree of Supplementary Figure
-# simulation_procedure A (top-level group 1 holds middle groups 1 and 2 and finest groups 1 to 4)
+# simulation_procedure A (top-level group 1 contains middle groups 1 and 2 and finest groups 1 to 4)
 FINE_NUMBER = {"Group1": "1", "Group8": "2", "Group6": "3", "Group7": "4", "Group5": "5", "Group4": "6", "Group2": "7",
                "Group3": "8"}
 MID_NUMBER = {"Group1": "1", "Group4": "2", "Group3": "3", "Group2": "4"}
@@ -668,12 +668,12 @@ MID_NUMBER = {"Group1": "1", "Group4": "2", "Group3": "3", "Group2": "4"}
 
 def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, activity, truth, defacs,
                                 programmes=None, scatter=True):
-    """scd.pl.programmes on the full model of one programme simulation (rule analysis_programme_edges_fit), A: the layer-0 factors that the groups use and the factors that best match the programmes, with the
-    hierarchy up to layer 3, the groups numbered and coloured as in the simulation schematic, and below the heatmap
-    the true activity of each programme in the same cells; B, a row below A: the true activity of each programme
+    """scd.pl.programmes on the full model of one program simulation (rule analysis_programme_edges_fit), A: the layer-0 factors that the groups use and the factors that best match the programs, with the
+    hierarchy up to layer 3, the groups numbered and colored as in the simulation schematic, and below the heatmap
+    the true activity of each program in the same cells; B, a row below A: the true activity of each program
     against the weight of its best-matching factor in C; C: the Pearson correlation of the gene scores of every
     layer-0 factor with the simulated gene scores of each finest group (the log of the Splatter DE factors of the
-    genes that it, its middle group and its top-level group up-regulate, 0 elsewhere) and of each programme (its log fold change on its
+    genes that it, its middle group and its top-level group up-regulate, 0 elsewhere) and of each program (its log fold change on its
     genes, 0 elsewhere).
     The factors keep their names. The layer-0 factors
     that match nothing simulated are marked technical and removed from this model first (SA.drop_unmatched_layer0); programme_edges.csv is
@@ -705,11 +705,11 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
     e = edges[edges.id == ds]
     tr = json.load(open(truth))
     progs = ["branchA", "branchB", "substate", "cross"]
-    # B: correlation of the gene scores of every layer-0 factor with each programme's simulated gene scores
+    # B: correlation of the gene scores of every layer-0 factor with each program's simulated gene scores
     var = np.asarray(m.adata.var_names).astype(str)
     P = af.psi(m, 0)
     names0 = [str(f) for f in m.factor_names[0]]
-    refs = []                                   # (label, colour, simulated gene scores)
+    refs = []                                   # (label, color, simulated gene scores)
     de = pd.read_csv(defacs)
     lv = {lvl: {g: d.set_index("gene")["de_factor"] for g, d in de[de.level == lvl].groupby("group")}
           for lvl in ("GroupA", "GroupB", "GroupC")}
@@ -728,8 +728,8 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
     # the technical ones are removed
     shown = list(names0)
     # rows: the factors that are the largest factor of some cell first, in the order of the tree, and below them those
-    # that are the largest factor of no cell (the programmes and the diffuse factors), whose edges spread over several
-    # lineages, so that the lineage-specific edges are not crossed by the others
+    # that are the largest factor of no cell (the programs and the diffuse factors), whose edges spread over several
+    # lineages, such that the lineage-specific edges are not crossed by the others
     import importlib
     scd_prog = importlib.import_module("scdef.plotting.programmes")  # the module: the attribute is the function
     main_of = obs[m.layer_names[0]].astype(str).value_counts()
@@ -737,9 +737,9 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
     row_order = [f for f in tree0 if main_of.get(f, 0) > 0] + [f for f in tree0 if main_of.get(f, 0) == 0]
     _orig_tree_order = scd_prog._tree_order
     scd_prog._tree_order = lambda model, layer=0: row_order if layer == 0 else _orig_tree_order(model, layer)
-    # an edge where a parent holds at least 1/8 of the parent weights of the factor, the share of each of the eight
-    # layer-1 factors under equal weights; the default 0.1 is below it and drew two edges from the middle-group and
-    # finest-group programmes to a lineage where they are not active; the edges above layer 1 are the same at both thresholds
+    # an edge where a parent has at least 1/8 of the parent weights of the factor, the fraction of each of the eight
+    # layer-1 factors under equal weights; at the default 0.1, two edges go from the middle-group and
+    # finest-group programs to a lineage where they are not active; the edges above layer 1 are the same at both thresholds
     try:
         fig = scd.pl.programmes(m, "group", factors=shown, show=False, figsize=(7.2, 0.15 * len(shown) + 2.5),
                                 fontsize=6.5, sort_groups=False, top_layer=3, n_genes=0, seed=0,
@@ -750,7 +750,7 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
     for a_ in fig.axes[:-1]:                 # the plot in the top 64% of the figure, the truth below
         p0 = a_.get_position()
         a_.set_position([p0.x0, 0.33 + p0.y0 * 0.64, p0.width, p0.height * 0.64])
-    cax.remove()                             # the package's colour bar, drawn again upright beside the mean weights
+    cax.remove()                             # the package's color bar, drawn again upright beside the mean weights
     allrows = [t_.get_text().split()[0] for t_ in ax.get_yticklabels()]
     ax.set_yticklabels(allrows)
     for t_ in ax.get_yticklabels():
@@ -769,7 +769,7 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
             t_.set_text(t_.get_text().split(" (")[0])
     p_ax, p_bx = ax.get_position(), bx_.get_position()
     bx_.set_position([p_ax.x1 + 0.008, p_bx.y0, p_bx.width, p_bx.height])
-    for a_ in (ax, bx_, tb_):                # nearer the hierarchy, leaving room for the colour bars on the right
+    for a_ in (ax, bx_, tb_):                # nearer the hierarchy, leaving room for the color bars on the right
         if a_ is not None:
             p0 = a_.get_position()
             a_.set_position([p0.x0 - 0.08, p0.y0, p0.width, p0.height])
@@ -793,7 +793,7 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
     y_top = to_fig.transform(ax.transData.transform((0, -0.5)))[1]
     row_h = (y_top - y_bot) / len(allrows)
     pos = ax.get_position()
-    # below the heatmap, still panel A: the true activity of each programme in the same cells, in the same order
+    # below the heatmap, still panel A: the true activity of each program in the same cells, in the same order
     h = row_h * len(progs) * 1.3
     y_s = y_bot - 0.085 - h
     tax = fig.add_axes([pos.x0, y_s, pos.width, h])
@@ -808,7 +808,7 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
     for sp in tax.spines.values():
         sp.set_visible(False)
     tax.set_title("True activity of the programs in the same cells", fontsize=6.5, pad=2, loc="left")
-    # the colour bars, upright, right of each panel
+    # the color bars, upright, right of each panel
     x_cb = bx_.get_position().x1 + 0.03
     wcax = fig.add_axes([x_cb, pos.y0 + pos.height * 0.2, 0.011, pos.height * 0.6])
     cbw = fig.colorbar(ax.images[0], cax=wcax)
@@ -825,7 +825,7 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
         p0 = a_.get_position()
         a_.set_position([p0.x0, (p0.y0 - bottom) / (1 - bottom), p0.width, p0.height / (1 - bottom)])
     fig.set_size_inches(W, Hh * (1 - bottom))
-    # B and C below: B, a row of four scatter plots, C, the correlation table, and D (with programmes) the activity on
+    # B and C below: B, a row of four scatter plots, C, the correlation table, and D (with programs) the activity on
     # every data set and for every method (inches)
     HA, HC, HB = Hh * (1 - bottom), (1.35 if scatter else 0.0), 0.12 * len(refs) + 0.72
     HD = 1.7 if programmes is not None else 0.0
@@ -837,8 +837,8 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
     xl, xr, gx_ = 0.62, 0.25, 0.42                      # inches
     scatter_rho = {}
     if scatter:
-        # B: for each programme, the true activity of every cell against the normalised layer-0 weight of the factor whose
-        # gene scores correlate best with the programme's in C
+        # B: for each program, the true activity of every cell against the normalized layer-0 weight of the factor whose
+        # gene scores correlate best with the program's in C
         from scipy.stats import spearmanr
         keep0 = np.asarray(m.factor_lists[0], dtype=int)
         z0 = np.asarray(m.pmeans[f"{m.layer_names[0]}z"])[:, keep0]
@@ -866,7 +866,7 @@ def supp_sims_programme_example(edges, ds, model_dir, scdef_input, input_h5ad, a
             axc.set_xlabel("True activity", fontsize=5.5, labelpad=1)
             if k == 0:
                 axc.set_ylabel("Normalized weight", fontsize=5.5, labelpad=1)
-    # C, below B: every layer-0 factor (columns, in the order of A) against each simulated group and programme
+    # C, below B: every layer-0 factor (columns, in the order of A) against each simulated group and program
     Cs = C[[names0.index(f) for f in allrows]].T          # references x factors
     xb0, xb1 = 1.25 / W, 1 - 0.75 / W
     yb0, yb1 = (HD + 0.5) / H, (HD + HB - 0.15) / H

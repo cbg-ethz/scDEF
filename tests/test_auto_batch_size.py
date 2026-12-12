@@ -1,4 +1,4 @@
-"""Training uses 256 cells per minibatch, or more for data sets with more than 23,040 cells so that an epoch has at
+"""Training uses 256 cells per minibatch, or more for data sets with more than 23,040 cells such that an epoch has at
 most ``scDEF.MAX_STEPS_PER_EPOCH`` minibatches (fits of 40,000 cells or more diverged with 256); a fit whose loss
 becomes non-finite stops, and ``learn`` stops after a diverged first fit instead of filtering it."""
 import numpy as np

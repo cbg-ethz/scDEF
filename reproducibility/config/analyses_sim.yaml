@@ -1,4 +1,4 @@
-# Settings of the simulation-side analyses (rules/analyses_sim.smk): the simulated programmes, the ablation of
+# Settings of the simulation-side analyses (rules/analyses_sim.smk): the simulated programs, the ablation of
 # scDEF's parts, the hierarchy-strength (kappa) and hyperparameter grids, the true-depth grid and the extra baselines,
 # with their figures. Every constant of scripts/analyses_sim/ and _benchmark/sim_analyses*.py is here.
 # The simulated data sets and the settings of the other methods and of the scoring are the benchmark's
@@ -7,19 +7,19 @@ analyses_sim:
 
   # The recommended workflow (scDEF.learn(): fit, filter, fit again, filter again) is used for every scDEF fit below.
 
-  # BLAS threads of the PCA that the hierarchical initialisation of the programme and ablation fits reads (rule
+  # BLAS threads of the PCA that the hierarchical initialization of the program and ablation fits reads (rule
   # analysis_programmes_scdef_input). The paper's scripts computed it with OpenBLAS's default on the 32-core machine,
   # and the fits repeat the paper's bit for bit only from that PCA; with fewer cores
-  # the initialisation differs. A key of its own, so that no rule that reads the programmes block sees changed params.
+  # the initialization differs. A key of its own, such that no rule that reads the programs block sees changed params.
   scdef_input_threads: 32
 
-  # ------------------------------------------------------------------------------------------------ programmes
-  # Simulated gene programmes on top of the benchmark's nested groups: 250 new genes,
-  # 160 of them in four programmes of 40 genes, active in a share of the cells of a group (or of all cells).
+  # ------------------------------------------------------------------------------------------------ programs
+  # Simulated gene programs on top of the benchmark's nested groups: 250 new genes,
+  # 160 of them in four programs of 40 genes, active in a fraction of the cells of a group (or of all cells).
   programmes:
     ids: [single_fs2.0_r0, single_fs2.0_r1, single_fs2.0_r2, single_fs2.0_r3, single_fs2.0_r4,
           single_fs0.5_r0, single_fs0.5_r1, single_fs0.5_r2, single_fs0.5_r3, single_fs0.5_r4]
-    # name: [level, group of that level (unprefixed, as in data/meta.csv), share of its cells that are active]
+    # name: [level, group of that level (unprefixed, as in data/meta.csv), fraction of its cells that are active]
     programs:
       branchA: [GroupA, Group1, 0.6]
       branchB: [GroupB, Group3, 0.6]
@@ -28,7 +28,7 @@ analyses_sim:
     genes_per_programme: 40
     new_genes: 250
     rng_offset: 1000                 # numpy default_rng(rng_offset + replicate)
-    base_quantiles: [0.25, 0.9]      # base means drawn from the existing genes' means between these quantiles
+    base_quantiles: [0.25, 0.9]      # base means drawn from the means of the existing genes between these quantiles
     fold_median: 3.0                 # fold change at full activity ~ LogNormal(log(fold_median), fold_sdlog)
     fold_sdlog: 0.4
     activity: [0.2, 1.0]             # active cells: activity ~ Uniform(low, high)
@@ -41,7 +41,7 @@ analyses_sim:
       fits: {scDEF: null, scDEF_one_layer: [100, 1]}
       n_rank: 200                    # genes saved per factor and readout
     # The other methods at one level: NMF, scHPF, f-scLVM at 30 factors, PCA + Leiden at resolution 1.0, seed 42;
-    # gene selection, normalisation and the method code are the benchmark's.
+    # gene selection, normalization and the method code are the benchmark's.
     other:
       methods: [NMF, scHPF, fscLVM, PCA]
       factors: 30
@@ -70,7 +70,7 @@ analyses_sim:
     similarity: {"2.0": Low, "0.5": High}
 
   # ------------------------------------------------------------------------------------------------ ablation
-  # One part of scDEF removed at a time, on the ten programme
+  # One part of scDEF removed at a time, on the ten program
   # simulations and on split 0 of the coherence benchmark of two PBMC data sets. A prior is removed by pinning it at
   # its mean 1 with shape = rate = 1e4 (BRD: brd_strength; ARD: shrinkage_shape and shrinkage_rate); without BRD the
   # filters keep every factor's BRD (brd_min 0). `model` goes to scDEF(), `filter` to both filters of learn().
@@ -93,13 +93,13 @@ analyses_sim:
       # is in-sample and not reported. Only the variants the paper shows (supp_ablation_real) are fitted.
       cells: all
       variants: [full, no_hierarchy, no_brd, poisson]
-      n_rank: 200                    # genes saved per programme (share readout)
+      n_rank: 200                    # genes saved per program (`share` readout)
       top: 50                        # coherence of the first 50 genes on the held-out cells (coherence.TOP)
-    top_weight_genes: 50             # diag: share of a layer-0 factor's weight in its top 50 genes
+    top_weight_genes: 50             # diag: fraction of a layer-0 factor's weight in its top 50 genes
     tests:                           # ablation_tests.py
       reference: full
       variants: [no_hierarchy, no_brd, no_ard, no_brd_ard, poisson]
-      layer: L0                      # the PBMC coherence test reads the layer-0 programmes
+      layer: L0                      # the PBMC coherence test reads the layer-0 programs
       zero_method: wilcox
 
   # ------------------------------------------------------------------------------------------------ kappa grid
@@ -128,7 +128,7 @@ analyses_sim:
            ids: [distinct_fs2.0_r0_dp0.05, distinct_fs2.0_r1_dp0.05, distinct_fs2.0_r2_dp0.05,
                  distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2,
                  distinct_fs2.0_r0_dp0.5, distinct_fs2.0_r1_dp0.5, distinct_fs2.0_r2_dp0.5]}
-      # mu with the BRD prior concentrated, tau = 1e4, so that lambda is held at mu (at tau = 1 the
+      # mu with the BRD prior concentrated, tau = 1e4, such that lambda is held at mu (at tau = 1 the
       # prior is too wide for mu to matter). mu = 1 is the tau grid's 1e4 fit.
       # mu = 0.1 is left out: the BRD filter keeps lambda >= 1, and lambda held at 0.1 would remove every factor.
       mu_tau: {arg: brd_mean, values: [1.0, 10.0, 100.0], default: 1.0, integer: false, fixed: {brd_strength: 10000.0},
@@ -152,8 +152,8 @@ analyses_sim:
                 ids: [distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2,
                       distinct_fs0.5_r0, distinct_fs0.5_r1, distinct_fs0.5_r2]}
       # shape of the Gamma prior on the weights between layers (shape = rate). The
-      # package default is 0.1; default: null fits 0.1 again with the current workflow
-      # instead of sharing the saved default fits, which were made by the paper's earlier scripts.
+      # package default is 0.1; default: null fits 0.1 again in this grid, such that all its values are fitted by
+      # the same scripts, instead of reusing the default fits of the other grids.
       shape: {arg: factor_shape, values: [0.01, 0.03, 0.1, 0.3, 1.0], default: null, integer: false,
               ids: [distinct_fs2.0_r0, distinct_fs2.0_r1, distinct_fs2.0_r2,
                     distinct_fs0.5_r0, distinct_fs0.5_r1, distinct_fs0.5_r2]}
@@ -176,13 +176,13 @@ analyses_sim:
   # ------------------------------------------------------------------------------------------------ extra baselines
   # The benchmark's NMF with scikit-learn's L1 penalty
   # (l1_ratio 1, alpha_W = a, alpha_H "same"; a = 0 is the benchmark's NMF), and the benchmark's PCA + Leiden with the
-  # neighbour graph on the principal components after the first k. On the 30 simulated data sets (seed = replicate) and
-  # the ten programme simulations (30 factors, seed 42).
+  # neighbor graph on the principal components after the first k. On the 30 simulated data sets (seed = replicate) and
+  # the ten program simulations (30 factors, seed 42).
   extra_baselines:
     alphas: [0, 0.0001, 0.001, 0.01, 0.1]
     drops: [5, 10]
     l1_ratio: 1.0
-    threads: 4                       # the paper's job list (4 threads per run; programmes 3)
+    threads: 4                       # the paper's job list (4 threads per run; programs 3)
     # BLAS threads of the scoring. The protocol's kNN on proportions with many identical rows (the strongest
     # penalties leave cells with all-zero weights) breaks ties by BLAS rounding: the paper's scores are reproduced
     # with 1 thread (also 2 or 3; 4 changes the last digits, the benchmark's 6 changes cluster counts).

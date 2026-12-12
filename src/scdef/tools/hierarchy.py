@@ -1003,8 +1003,8 @@ def find_sensible_top_factors(
     ``is_sensible_top_factor``.
 
     The per-factor counterpart of [`find_sensible_top_layer`][scdef.tl.find_sensible_top_layer]:
-    that one picks a layer, this one names the factors within it that carry the
-    merge. The shared thresholds mean the same thing in both.
+    that one picks a layer, this one names the factors within it at which the
+    groups below merge. The shared thresholds mean the same thing in both.
 
     Args:
         model: fitted scDEF model. Diagnostics are computed on the fly if
@@ -1018,7 +1018,7 @@ def find_sensible_top_factors(
         ignore_root: skip a width-1 root layer, which would otherwise always qualify.
         use_filtered: consider only the factors the model currently keeps.
         recompute: re-run ``factor_diagnostics`` before reading the annotation,
-            rather than reusing whatever is cached.
+            rather than reusing the cached one.
         store: write the refreshed annotation back to ``adata.uns['factor_obs']``.
             Set False to leave the stored diagnostics untouched.
 
@@ -1049,15 +1049,14 @@ def find_sensible_top_factors(
         ignore_root=ignore_root,
         use_filtered=use_filtered,
     )
-    # `store` was previously accepted and never read, so store=False silently wrote
-    # anyway. Honoured here, matching find_sensible_top_layer.
+    # write the annotation back only with `store`, as find_sensible_top_layer does
     if store:
         model.adata.uns["factor_obs"] = factor_obs
         if "factor_obs_full" in model.adata.uns:
             model.adata.uns["factor_obs_full"] = factor_obs.copy()
     from scdef.tools.factor import _factor_obs_rows_to_current_names
 
-    # the flags sit on factor_obs rows, keyed by original factor index: return the
+    # the flags are in factor_obs rows, keyed by original factor index: return the
     # current names of those factors
     flagged = factor_obs.index[
         factor_obs["is_sensible_top_factor"].fillna(False).astype(bool)

@@ -96,7 +96,7 @@ rule scaling_method:
 
 
 rule scaling_scdef:
-    """One initialisation of scDEF.learn() with the patient as batch annotation (GPU)."""
+    """One initialization of scDEF.learn() with the patient as batch annotation (GPU)."""
     input:
         prepared=f"{SC}/n{{size}}/prepared.h5ad",
     output:

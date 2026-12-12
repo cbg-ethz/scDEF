@@ -25,9 +25,9 @@ hgsoc:
     # Layer-2 factors read as likely technical (hgsoc.TECHNICAL): most of the layer-0 descendants
     # led by mitochondrial or nuclear transcripts, read from the descendants because the top genes of an upper-layer
     # factor are the most abundant genes of all its children: L2_3 (L0_13 mitochondrial transcripts, L0_3 MALAT1,
-    # L0_34 NEAT1; mitochondrial share 0.42). L2_4 (keratins, the proliferation branch L1_4, IGFBP2) and L2_1
+    # L0_34 NEAT1; mitochondrial fraction 0.42). L2_4 (keratins, the proliferation branch L1_4, IGFBP2) and L2_1
     # (secretory genes) have no technical descendant. Left out of the layer-2 treatment shift
-    # (hgsoc_treatment) and grey in Figure 6 B.
+    # (hgsoc_treatment) and gray in Figure 6 B.
     technical: [L2_3]
     # Names of the layer-2 factors (hgsoc.NAMES) and what each rests on (NAME_SOURCE); Table S1. L2_7
     # (TM4SF1, MYC; terms shared with L2_0 and L2_11), L2_9 (TPPP3, AGR3, CAPS; no term), L2_4 and L2_1 (no

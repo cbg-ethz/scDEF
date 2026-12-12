@@ -1,4 +1,4 @@
-"""Supplementary figure seeds (supp_seeds): how much the PBMC results depend on the initialisation. Every fit is made from several seeds and the lowest final loss is kept; this
+"""Supplementary figure seeds (supp_seeds): how much the PBMC results depend on the initialization. Every fit is made from several seeds and the lowest final loss is kept; this
 shows all of them, from the fit logs:
 
 A: agreement (ARI) of the layer-0 factors with the annotated cell types, per seed, for each fit; the kept seed marked.
@@ -128,7 +128,7 @@ def panel_d(rob):
     msize = {m: rob["methods"][m]["matched"][match]["n_clusters"] for m in others}
 
     def strip(ax, i, values, m):
-        """A box over the pairs of seeds in the colour of the method, as the boxes of Figure 2."""
+        """A box over the pairs of seeds in the color of the method, as the boxes of Figure 2."""
         style.box(ax, np.asarray(values, float), i, color[m], width=0.6)
 
     def n_text(ax, i, n):

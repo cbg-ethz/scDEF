@@ -1,8 +1,8 @@
 """Treatment analysis behind the HGSOC text.
 
-- Layer 2, the shared view the decomposition keeps fixed: per patient, how the cells' layer-2 weights differ after
-  NACT, without hard labels, against labels shuffled within patients; the same under three ways of labelling cells at
-  layer 2, and with the mitochondrial read share held fixed.
+- Layer 2, the shared view the decomposition keeps fixed: per patient, how the layer-2 weights of the cells differ after
+  NACT, without hard labels, against labels shuffled within patients; the same under three ways of labeling cells at
+  layer 2, and with the mitochondrial read fraction held fixed.
 - Layer 0: factors enriched in post-NACT or naive cells within patients, counting the cells that use each factor
   (more than use_share of their normalized layer-0 weight).
 - Transition paths between a naive- and a post-enriched factor under a shared ancestor.
@@ -41,7 +41,7 @@ POST, NAIVE = TREAT[1], TREAT[0]
 
 def within_patient_enrichment(m, k, by_assignment=False):
     """log2(fraction of post-NACT cells using factor / fraction of naive cells using factor), per factor and patient
-    (figures_hgsoc.within_patient_enrichment, shared with the programmes plot of the decomposition; by usage).
+    (figures_hgsoc.within_patient_enrichment, shared with the programs plot of the decomposition; by usage).
     ``by_assignment``: the cells assigned to each factor instead, for the label rules."""
     return figures_hgsoc.within_patient_enrichment(m, k, (NAIVE, POST), MIN_PHASE, MIN_CELLS, LOG2_FC,
                                                    None if by_assignment else USE_SHARE)
@@ -79,7 +79,7 @@ def layer_share(m, k, exclude):
 
 def upper_layer_shift(m, k, n_perm, min_consistent, exclude=(), same_site=()):
     """Treatment on the shared layer ``k`` without hard labels: per patient (at least MIN_PHASE cells per phase),
-    log2 of the mean share of each factor in the cells' layer-``k`` weights, post-NACT over naive."""
+    log2 of the mean fraction of each factor in the layer-``k`` weights of the cells, post-NACT over naive."""
     obs = m.adata.obs
     names, share = layer_share(m, k, exclude)
     pat = obs["patient_id"].astype(str).to_numpy()
@@ -117,7 +117,7 @@ def upper_layer_shift(m, k, n_perm, min_consistent, exclude=(), same_site=()):
 
 
 def mito_share(a, cells):
-    """Each cell's share of counts in mitochondrial genes (MT-), from the counts of the fitted genes."""
+    """The fraction of counts in mitochondrial genes (MT-) of each cell, from the counts of the fitted genes."""
     b = a[cells]
     X = b.layers["counts"] if "counts" in b.layers else b.X
     mt = np.asarray(b.var_names.str.startswith("MT-"))
@@ -127,7 +127,7 @@ def mito_share(a, cells):
 
 def upper_layer_shift_stratified(m, qc, k, n_bins, min_bin, exclude=()):
     """The layer-``k`` comparison with a per-cell QC covariate held fixed: within each patient, cells are split into
-    ``n_bins`` quantile bins of ``qc``, the post-NACT minus naive mean weight share is taken in each bin with at least
+    ``n_bins`` quantile bins of ``qc``, the post-NACT minus naive mean weight fraction is taken in each bin with at least
     ``min_bin`` cells of each phase, and the bins are averaged (weighted by the smaller phase count)."""
     obs = m.adata.obs
     names, share = layer_share(m, k, exclude)
@@ -153,7 +153,7 @@ def upper_layer_shift_stratified(m, qc, k, n_bins, min_bin, exclude=()):
 
 
 def upper_layer_label_rules(m, k):
-    """Within-patient enrichment at layer ``k`` under three ways of labelling cells there.
+    """Within-patient enrichment at layer ``k`` under three ways of labeling cells there.
 
     Package functions not exported in scd.tl: scdef.tools.factor.{hard,tree}_assignment_name_indices."""
     from scdef.tools.factor import hard_assignment_name_indices, tree_assignment_name_indices
@@ -173,8 +173,8 @@ def upper_layer_label_rules(m, k):
 
 
 def transitions(m, sources, targets):
-    """Pairs of a naive- and a post-enriched factor under a shared ancestor: among the ancestor's cells, do a
-    patient's post-NACT cells sit further towards the post-enriched factor than its naive cells?"""
+    """Pairs of a naive- and a post-enriched factor under a shared ancestor: among the ancestor's cells, are a
+    patient's post-NACT cells closer to the post-enriched factor than its naive cells?"""
     if not sources or not targets:
         return []
     scd.tl.build_transition_paths(m, sources=sources, targets=targets, max_path_len=int(cfg["max_path_len"]),
@@ -243,7 +243,7 @@ res["mito_share_by_patient_phase"] = {
     for p in np.unique(pat_)}
 res["L2_shift_mito_stratified"] = upper_layer_shift_stratified(m, qc, 2, int(cfg["mito_bins"]),
                                                                int(cfg["mito_min_bin"]), exclude=technical)
-# Layer 1 as well, for the proliferative factor of Figure 6 A (L1_4); the shares are over all layer-1 factors.
+# Layer 1 as well, for the proliferative factor of Figure 6 A (L1_4); the fractions are over all layer-1 factors.
 res["L1_shift_mito_stratified"] = upper_layer_shift_stratified(m, qc, 1, int(cfg["mito_bins"]),
                                                                int(cfg["mito_min_bin"]))
 res["L2_label_rules"] = upper_layer_label_rules(m, 2)

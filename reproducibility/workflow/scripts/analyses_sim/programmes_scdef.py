@@ -1,5 +1,5 @@
-"""scDEF on one programme simulation (rule analysis_programmes_scdef; GPU): scDEF.learn() from one seed with the
-default layer sizes and with one layer of 100 factors under a root, each saved as the programme files (cell weights
+"""scDEF on one program simulation (rule analysis_programmes_scdef; GPU): scDEF.learn() from one seed with the
+default layer sizes and with one layer of 100 factors under a root, each saved as the program files (cell weights
 and assignments per layer, the gene rankings of every readout, the tree parents)."""
 import os
 import sys

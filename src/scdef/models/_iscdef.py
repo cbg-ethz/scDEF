@@ -177,7 +177,7 @@ class iscDEF(scDEF):
         else:
             # For markers_layer > 0, only the bottom layer (layer 0) gets "other" factors
             self.n_layers = self.markers_layer + 1
-            # Updated so that the layer sizes are exponential in decay_factor:
+            # Updated such that the layer sizes are exponential in decay_factor:
             # Layer 0 (lowest): self.n_markers * decay_factor**(n_layers-1), then decay_factor**(n_layers-2), ..., final (top) layer is n_markers.
             if self.n_layers_schedule == 1:
                 self.n_layers = 1
@@ -586,8 +586,8 @@ class iscDEF(scDEF):
             and len(prev_factor_names) == len(self.factor_lists)
         ):
             # `factor_lists` holds original factor indices while the previous names are
-            # listed by position among the previously kept factors, so names are carried
-            # over through the original index. A factor that the previous filter had
+            # listed by position among the previously kept factors, so names are
+            # transferred through the original index. A factor that the previous filter had
             # removed keeps the base name.
             corrected_names = []
             for idx, keep in enumerate(self.factor_lists):

@@ -34,7 +34,7 @@ rule figures_real:
 
 
 rule figure_fig3_pbmcs3k:
-    """Figure 3: the 3k PBMC hierarchy, a path through a shared ancestor, replication of programmes."""
+    """Figure 3: the 3k PBMC hierarchy, a path through a shared ancestor, replication of programs."""
     input:
         fitted=fitted("pbmcs3k", "checked"),
         data=prepared("pbmcs3k"),
@@ -129,7 +129,7 @@ rule figure_hgsoc:
     params:
         cfg=HG,
         picks=picks("hgsoc", "batch"),
-        treatment=HGT,   # the thresholds of the treatment enrichment, for the labels of the programmes plot
+        treatment=HGT,   # the thresholds of the treatment enrichment, for the labels of the programs plot
     resources:
         mem_mb=32000,
     log:
@@ -141,7 +141,7 @@ rule figure_hgsoc:
 
 
 rule figure_visium:
-    """Figure 8: the Visium hierarchy as a network, with Moran's I and neighbourhood enrichment."""
+    """Figure 8: the Visium hierarchy as a network, with Moran's I and neighborhood enrichment."""
     input:
         fitted=fitted("visium", "nobatch"),
         data=prepared("visium"),
@@ -201,7 +201,7 @@ rule figure_supp_pbmcs3k:
         fitted=fitted("pbmcs3k", "checked"),
         data=prepared("pbmcs3k"),
         check=f"{R}/fits/pbmcs3k/checked/best/predictive_check.csv",
-        learned=fitted("pbmcs3k", "nobatch"),  # the factors the check assessed, so that C and D tell the two removals apart
+        learned=fitted("pbmcs3k", "nobatch"),  # the factors the check assessed, such that C and D tell the two removals apart
     output:
         pdf=f"{FIG}/supp_pbmcs3k.pdf",
         png=f"{FIG}/supp_pbmcs3k.png",
@@ -313,7 +313,7 @@ rule figure_supp_shared_specific:
 
 
 rule figure_supp_crc:
-    """The colorectal decomposition: the tumour cells by patient, and the T, B, myeloid and stromal cells by cell type."""
+    """The colorectal decomposition: the tumor cells by patient, and the T, B, myeloid and stromal cells by cell type."""
     input:
         benchmark_input=f"{BR}/crc/input.h5ad",
         data=prepared("crc"),
