@@ -1,0 +1,220 @@
+# Settings of the analyses and figures of the real-data models (rules/analyses_real.smk, rules/figures_real.smk).
+# The choices tied to the paper's fitted models (factor names, picked genes, the transition cases) are in
+# config/picks.yaml. Drawing layout (figure sizes, grids, font sizes) stays in the scripts.
+figures:
+  picks_file: config/picks.yaml
+
+  # Outputs of the paper's scripts that can be read in place of steps this workflow computes only
+  # on a GPU, over the network, or in many CPU-hours. Every entry is null here: the workflow computes the input with
+  # its own rule (see the comment of each). A machine that has these outputs sets them in config/local_figures.yaml.
+  # Each entry is read, never written; relative paths are from the reproducibility directory.
+  external:
+    # The real-data benchmark: its inputs (<d>/input.h5ad, for the annotation
+    # columns "Batch" and "Coarse cell types") and the other methods' outputs (<d>/methods/<M>/{outputs.json,
+    # scores.npz, latent0.npy}), read by the factor evaluations. null -> the outputs of rules/benchmark_real.smk
+    # (benchmark_input() and benchmark_method_dir() in rules/analyses_real.smk).
+    realdata_benchmark: null
+    # The HGSOC fits of every seed, for the check across seeds (a directory per seed; {seed} is filled in).
+    # null -> rule hgsoc_seed_fit (GPU).
+    hgsoc_seed_models: null
+    # Enrichr results of the HGSOC factors (scd.tl.gsea). null -> rule hgsoc_enrichment (network).
+    hgsoc_enrichment: null
+    # Per-cell assignments of every seed of a reused fit, as <data>/<kind>: <csv> (rule select_seed writes them for
+    # fits made here; the reuse rule does not). Used by Supplementary Figure seeds when the fit is reused.
+    seed_assignments: {}
+
+  # Reference resources that the workflow does not download.
+  resources:
+    # PROGENy network (decoupler, human), obtained by hand: decoupler.op.progeny(organism="human") saved as CSV.
+    progeny: raw/progeny/progeny.csv
+
+  # ---------------------------------------------------------------------------------------------------- PBMCs
+  pbmcs3k:
+    types: [Naive CD4 T, Memory CD4 T, CD8 T, NK, B, CD14+ Mono, FCGR3A+ Mono, DC, Platelet]
+    markers: pbmcs3k_tutorial          # config/markers.yaml: the signature scores of the supplementary figure
+    signature_top_genes: 20
+    tree_top_genes: 10
+    tree_show_stability: true          # supp_pbmcs3k_tree prints each signature's posterior stability
+    umap_log: true                     # supp_pbmcs3k B: UMAPs of the log cell weights, layers 0 to 4
+    main:                              # Figure 3 (fig3_pbmcs3k)
+      show_layers: 4                   # layers drawn in panel A (layer 4 repeats layer 3 under the root)
+      tree_top_genes: 2
+      min_affinity: 0.5                # cells on the path
+      heatmap_genes_per_factor: 2      # among each factor's top four genes not shown above it
+      heatmap_window: 0.05             # rolling mean over this fraction of the cells (at least 5)
+      counterpart_overlap: 0.5         # panel D: a program has a counterpart at this top-50 overlap
+      replication_readout: share
+
+  batch:                               # Figure 5 and the two-donor and interferon supplementary figures
+    # the interferon-stimulated genes drawn in orange: the MSigDB Hallmark interferon alpha response set
+    # (Liberzon et al. 2015; Enrichr library MSigDB_Hallmark_2020, 97 genes)
+    isg: [ADAR, B2M, BATF2, BST2, C1S, CASP1, CASP8, CCRL2, CD47, CD74, CMPK2, CMTR1, CNP, CSF1, CXCL10, CXCL11,
+          DDX60, DHX58, EIF2AK2, ELF1, EPSTI1, GBP2, GBP4, GMPR, HELZ2, HERC6, HLA-C, IFI27, IFI30, IFI35, IFI44,
+          IFI44L, IFIH1, IFIT2, IFIT3, IFITM1, IFITM2, IFITM3, IL15, IL4R, IL7, IRF1, IRF2, IRF7, IRF9, ISG15, ISG20,
+          LAMP3, LAP3, LGALS3BP, LPAR6, LY6E, MOV10, MVB12A, MX1, NCOA7, NMI, NUB1, OAS1, OASL, OGFR, PARP12, PARP14,
+          PARP9, PLSCR1, PNPT1, PROCR, PSMA3, PSMB8, PSMB9, PSME1, PSME2, RIPK2, RNF31, RSAD2, RTP4, SAMD9, SAMD9L,
+          SELL, SLC25A28, SP110, STAT2, TAP1, TDRD7, TENT5A, TMEM140, TRAFD1, TRIM14, TRIM21, TRIM25, TRIM26, TRIM5,
+          TXNIP, UBA7, UBE2L6, USP18, WARS1]
+    layers: [L0, L1, L2]
+    min_cells: 60                      # within-type mixing is not read below this many cells
+    batch_factor_min_cells: 20         # batch-specific factors with fewer cells are not listed
+    technical_shapes: [branch_split, overlaid]
+    misread_batch: "IFN-β"            # shaded: specific to the stimulated pool ...
+    misread_min_share: 0.9             # ... with at least this fraction of their cells, and a technical shape
+    table_rows: 9
+    programmes:                        # Figure 5 C, F: scd.pl.programmes of the decomposition, cells by cell type and batch
+      cells_per_group: 120
+      min_share: 0.12                  # 12 rows for the interferon data instead of 18 at the default 0.08
+      pbmcs2b: [CD4+ T cell, Cytotoxic T cell, B cell, Natural killer cell, CD14+ monocyte, CD16+ monocyte]
+      ifn: [CD14 Mono, CD16 Mono, CD4 Naive T, CD4 Memory T, CD8 T, B]
+    supp:                              # supp_pbmcs2b / supp_ifn: data set, batch label, gene-scaling panel, tree
+      pbmcs2b: {dataset: pbmcs2b, batch_label: donor, extra: false, tree: batch}
+      ifn: {dataset: pbmcsifn, batch_label: condition, extra: true, tree: decomposed}
+
+  seeds:                               # Supplementary Figure seeds: the fits shown, and their labels
+    fits:
+      - [pbmcs3k, nobatch, "3k PBMCs"]
+      - [pbmcs2b, nobatch, "two donors\nwithout batch\nannotations"]
+      - [pbmcs2b, batch, "two donors\nwith batch\nannotations"]
+      - [pbmcsifn, nobatch, "interferon\nwithout batch\nannotations"]
+      - [pbmcsifn, batch, "interferon\nwith batch\nannotations"]
+    between_seeds: pbmcs3k/nobatch     # panel C: the fit whose every seed's assignments are compared
+
+  # ---------------------------------------------------------------------------------------------------- planaria
+  planaria:
+    stages: [neoblast, progenitor, differentiated]
+    lineages: [epidermis, neurons, muscle, gut, parenchyma, pharynx]
+    umap_layers: 5                     # panel A: layers 0 to 4, as panel C
+    umap_log: true                     # panel A: UMAPs of the log cell weights (layers 1 and 3 are almost one-hot)
+    gene_trees: [mhc, chat]            # panel D
+    min_stage_cells: 10
+    dots_per_group: 1000               # panels E, F: cells drawn as dots per stage (and lineage), at random; medians over all cells
+    depth_quantiles: 5                 # panel E numbers: stages compared within quintiles of the total counts (not drawn)
+    tree_top_genes: 10
+
+  # ---------------------------------------------------------------------------------------------------- HGSOC
+  hgsoc:
+    phases: [treatment-naive, post-NACT]
+    layers: [0, 1, 2]
+    min_share: 0.05                    # a patient counts towards a cluster with >= 5% of its cells
+    min_phase: 20                      # a patient enters a per-condition comparison with this many cells per phase
+    patient_factor_min_cells: 20
+    patient_factor_min_ratio: 4.0         # patient-specific: the fraction of a patient's cells that use it at least this many times that of any other patient
+    patient_factor_min_patient_cells: 50  # patients compared in that ratio
+    fig6_model: batch                  # Figures 7 and S18 and Table S1 read the batch-annotated fit
+    progeny_top: 500                   # top genes per pathway
+    progeny_ora_top_genes: 50
+    enrichment: {libraries: [MSigDB_Hallmark_2020, GO_Biological_Process_2023], layers: [0, 1, 2], top_genes: 50,
+                 cutoff: 0.05}
+    leiden: {resolution: 1.0, n_neighbors: 15}
+    tree_top_genes: 10
+    fig5_layers: [0, 1, 2, 3, 4]       # Figure 5 B (cells per patient) and C (UMAPs) show these layers
+    fig6_layers: [0, 1, 2, 3, 4]       # Figure 6 B (PROGENy z-scores) shows these layers
+    fig6a:                             # Figure 6 A: box plots of these factors by phase; a null name is the picks name;
+      - [L2_11, null]                  # L1_4 is the proliferative state of the original study (Zhang et al. 2022),
+      - [L1_4, Proliferative]          # which has no layer-2 factor
+      - [L2_2, null]
+      - [L2_6, null]
+    programmes:                        # Supplementary Figure supp_hgsoc_programmes: the decomposition by phase, cells ordered
+      cells_per_group: 150             # by Ward clustering of their weights; per patient and phase; rows: the layer-0 factors
+      min_cells: 20                    # with at least this many cells, the patient-specific ones (patient_factors) in bold
+      top_layer: 4                     # the tree up to layer 4, below the single root
+      height: 9.6
+
+  # ---------------------------------------------------------------------------------------------------- Visium
+  visium:
+    n_neighbours: 6                    # spot graph: the hexagonal neighbors
+    n_perms: 1000                      # neighborhood enrichment
+    k_maps: 3                          # Figure 8A: the factors of layer 3
+    layer_maps: [2, 3]                 # supplementary spatial maps (not in the paper)
+    network_top_genes: 4
+    # Regions of interest of the original study (Janesick et al. 2023, Fig. 2c), placed by the marker it mapped for
+    # each; numbers only (not in the paper)
+    roi:
+      markers: {"DCIS #1": SCGB2A2, "DCIS #2": CPB1, Invasive: CDH2, Adipose: FABP4, Stroma: SFRP2}
+      hops: 2
+      min_z: 1.0
+      min_spots: 25
+
+  # ---------------------------------------------------------------------------------------------------- analyses
+  factor_evals:
+    readouts: [share]                  # scDEF's readout(s) computed (also: confidence, weights, weightshare)
+    n_rank: 200
+    perturb:
+      dataset: pbmcsifn
+      kinds: {"scDEF, no batch annotation": nobatch, "scDEF, condition as batch": batch,
+              "scDEF decomposition": decomposed}
+      methods: [NMF, scHPF, fscLVM, PCA, Harmony]
+      stimulated: STIM                 # value of the benchmark input's "Batch"
+      min_cells: 100                   # cell types with this many cells per condition
+    replicate:
+      datasets: {pbmcs3k: nobatch, pbmcs2b: batch, pbmcsifn: batch}
+      methods: [NMF, scHPF, fscLVM, PCA]
+      n_top: 50
+      taus: [0.2, 0.3, 0.5]
+      child_overlap: 0.3
+
+  coherence:                           # the cell split of the real-data ablation (rule analysis_coherence_split)
+    splits: {pbmcs3k: [0], pbmcsifn: [0]}
+    test_fraction: 10                  # one in ten cells held out
+
+  healthy_tumour:
+    q: 0.05
+    log2fc: 0.5
+
+  crc:                                 # the colorectal patients (supp_shared_specific, supp_crc_programmes, supp_crc_nontumour)
+    tumour_types: [CMS1, CMS2, CMS3, CMS4]                # tumor cells: annotated with a consensus molecular subtype
+    shared_types: {hT cells: T, hB cells: B, hMyeloids: myeloid, hStromal cells: stromal}
+    methods: [PCA, NMF, scHPF, fscLVM, Harmony, scVI, Scanorama, nSBM]   # Leiden clusters of each; nSBM its finest level
+    resolution: 1.0
+    purity_methods: [PCA, NMF, fscLVM, Harmony]           # patient purity at two levels, against the decomposition
+    programmes: {top_layer: 2, n_genes: 3, max_cells_per_type: 1000}
+
+  hgsoc_treatment:
+    kinds: [batch]                     # computed for the batch-annotated fit (also possible: decomposed)
+    min_cells: 10                      # a factor is tested in a patient used by this many of the patient's cells
+    use_share: 0.1                     # a cell uses every factor with more than this fraction of its normalized weights at the layer
+    log2_fc: 1.0
+    n_perm_labels: 100
+    n_perm_shift: 500
+    min_consistent: 8
+    mito_bins: 5
+    mito_min_bin: 5
+    max_path_len: 5
+    max_paths_per_pair: 5
+
+  hgsoc_seeds:
+    seeds: [42, 1, 2, 3, 4]            # the fits of every seed are saved; the kept seed's is replaced by the kept model
+    min_marker_hits: 2
+    # The programs and states of the negative binomial fit (treatment_batch.json: layer-0
+    # factors enriched after or before NACT, layer-2 factors with a consistent change), each matched in the other
+    # seeds' models by its markers.
+    programmes:
+      "immediate early (post)": [JUN, FOS, GADD45B, IER2, JUNB, EGR1]
+      "MHC class II with CLU (post)": [CD74, HLA-DRA, HLA-DRB1, HLA-DPA1, CLU]
+      "keratins (post)": [KRT17, KRT16, KRT5, KRT81, SFN]
+      "ciliated (post)": [TPPP3, AGR3, CAPS, C5orf49, PIFO]
+      "CTGF, IGFBP7, GPX3 (post)": [CTGF, IGFBP7, CYR61, IGFBP5, MFGE8, GPX3]
+      "proliferation (naive)": [HIST1H4C, UBE2C, STMN1, TOP2A, MKI67, CENPF, PTTG1]
+      "interferon (naive)": [IFI27, ISG15, IFI6, IFIT3, CXCL10]
+      "hypoxia (naive)": [ENO1, BNIP3, LDHA, NDUFA4L2, PGK1]
+      "epithelial (naive)": [WFDC2, MUC1, SOX17, MDK]
+    states:
+      "stress-associated (up)": [JUN, FOS, DUSP1, GADD45B, IER2, JUNB, EGR1]
+      "IFN-gamma, MHC class II (up)": [CD74, HLA-DRA, HLA-DRB1, HLA-DPA1, CLU]
+      "ciliated (up)": [TPPP3, AGR3, CAPS, C5orf49, PIFO, TMEM190]
+      "epithelial-mesenchymal transition (up)": [CTGF, VIM, IGFBP7, TAGLN, CYR61, MYL9]
+      "intermediate filaments (up)": [KRT17, KRT7, KRT19, S100A6, H19]
+      "hypoxia and ER stress (down)": [EIF4EBP1, ENO1, NDUFA4L2, BNIP3, LDHA, GAPDH]
+      "proliferative (down)": [HIST1H4C, UBE2C, STMN1, TOP2A, MKI67, TUBA1B]
+      "interferon (no change)": [IFI27, ISG15, IFI6, IFIT3, CXCL10, IL32]
+    clu_programme: "MHC class II with CLU (post)"
+
+  transitions:
+    min_affinity: 0.5
+    min_cells: 50
+    max_path_len: 9
+    source_max_position: 0.3
+    target_min_position: 0.7
+    min_spearman: 0.6
+    min_auc: 0.9

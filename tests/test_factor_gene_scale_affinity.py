@@ -60,7 +60,7 @@ def _planted_pair():
 
     * ``L0_0`` loads monotonically with the contrast   -> score near +1 for "A"
     * ``L0_1`` loads monotonically against it          -> score near +1 for "B"
-    * ``L0_2`` is an unrelated random programme        -> score near 0
+    * ``L0_2`` is an unrelated random program        -> score near 0
     * ``L0_3`` is flat                                 -> NaN (no rank variance)
     """
     base = np.full(N_GENES, 2.0)
@@ -96,7 +96,7 @@ def test_planted_factor_scores_near_one_and_unrelated_near_zero():
     assert aff.loc["L0_1", "B"] == pytest.approx(1.0, abs=1e-12)
     assert aff.loc["L0_1", "top_batch"] == "B"
 
-    # Unrelated programme: near zero.
+    # Unrelated program: near zero.
     assert abs(aff.loc["L0_2", "A"]) < 0.15
     assert aff.loc["L0_2", "abs_top_score"] < 0.15
 
@@ -117,7 +117,7 @@ def test_only_kept_factors_are_scored_and_named_contiguously():
     dec.set_factor_names()
     aff = scd.tl.get_factor_batch_gene_scale_affinity(dec, ref)
     assert list(aff.index) == ["L0_0", "L0_1", "L0_2"]
-    # Contiguous "L0_1" is original factor 2, the unrelated programme.
+    # Contiguous "L0_1" is original factor 2, the unrelated program.
     assert aff.loc["L0_0", "A"] == pytest.approx(1.0, abs=1e-12)
     assert abs(aff.loc["L0_1", "A"]) < 0.15
 

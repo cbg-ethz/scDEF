@@ -13,35 +13,23 @@ from .data_utils import get_weight_scores
 def compute_factor_obs_association_score(
     model, layer_idx, factor_name, obs_key, obs_val
 ):
-    """Compute association score between a factor and observation value."""
-    layer_name = model.layer_names[layer_idx]
+    """Compute association score between a factor and observation value.
 
-    # Cells attached to factor
-    adata_cells_in_factor = model.adata[
-        np.where(model.adata.obs[f"{layer_name}"] == factor_name)[0]
-    ]
-
-    # Cells from obs_val
-    adata_cells_from_obs = model.adata[np.where(model.adata.obs[obs_key] == obs_val)[0]]
-
-    cells_from_obs = float(adata_cells_from_obs.shape[0])  # noqa: F841
-
-    # Number of cells from obs_val that are not in factor
-    cells_not_in_factor_from_obs = float(
-        np.count_nonzero(adata_cells_from_obs.obs[f"{layer_name}"] != factor_name)
-    )
-
-    # Number of cells in factor that are obs_val
-    cells_in_factor_from_obs = float(
-        np.count_nonzero(adata_cells_in_factor.obs[obs_key] == obs_val)
-    )
-
-    # Number of cells in factor that are not obs_val
-    cells_in_factor_not_from_obs = float(
-        np.count_nonzero(adata_cells_in_factor.obs[obs_key] != obs_val)
-    )
-
+    The F-score of the cells assigned to the factor at its layer against the cells
+    with ``obs_key == obs_val``. Computed from the two ``obs`` columns, without
+    slicing the AnnData (which made labeling a large data set take minutes).
+    """
     from .score_utils import compute_fscore
+
+    layer_name = model.layer_names[layer_idx]
+    in_factor = (model.adata.obs[f"{layer_name}"] == factor_name).to_numpy(dtype=bool)
+    from_obs = (model.adata.obs[obs_key] == obs_val).to_numpy(dtype=bool)
+
+    # cells in the factor that are obs_val, in the factor that are not, and from
+    # obs_val that are not in the factor
+    cells_in_factor_from_obs = float(np.count_nonzero(in_factor & from_obs))
+    cells_in_factor_not_from_obs = float(np.count_nonzero(in_factor & ~from_obs))
+    cells_not_in_factor_from_obs = float(np.count_nonzero(from_obs & ~in_factor))
 
     return compute_fscore(
         cells_in_factor_from_obs,

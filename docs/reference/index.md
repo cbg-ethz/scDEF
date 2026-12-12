@@ -25,8 +25,8 @@ information about cell identity.
 
 ## Model construction
 
-These build a new `scDEF` from an existing one — or, for `from_hierarchy`, from a
-hierarchy that need not come from a fitted model. Each is also available as a
+These build a new `scDEF` from an existing one or, for `from_hierarchy`, from a
+hierarchy that does not necessarily come from a fitted model. Each is also available as a
 classmethod on `scDEF` (for example `scdef.scDEF.decompose_batch_effects`), which
 forwards to the function documented here.
 
@@ -49,6 +49,7 @@ preferred over calling the model's own `filter_factors` directly.
 | | |
 |---|---|
 | [`scdef.tl.filter`](tl.filter.md) | Filter factors and refresh the diagnostics and signatures in one step. |
+| [`scdef.tl.filter_factors`](tl.filter_factors.md) | The same function as `scdef.tl.filter`, under its definition name. |
 | [`scdef.tl.factor_diagnostics`](tl.factor_diagnostics.md) | Compute/store factor diagnostics in `model.adata.uns['factor_obs']`. |
 | [`scdef.tl.annotate_factors`](tl.annotate_factors.md) | Attach descriptive annotations to factors in `adata.uns['factor_obs']`. |
 | [`scdef.tl.get_factor_annotations`](tl.get_factor_annotations.md) | Look up `factor_obs['annotation']` values for factor names. |
@@ -61,9 +62,9 @@ preferred over calling the model's own `filter_factors` directly.
 
 ### Gene signatures
 
-Gene signatures per factor. scDEF can call a signature statistically — keeping the
-genes whose posterior loading exceeds a threshold with a given confidence — rather
-than simply taking the top N.
+Gene signatures per factor. scDEF can call a signature statistically, keeping the
+genes whose posterior loading exceeds a threshold with a given confidence, rather
+than taking the top N.
 
 | | |
 |---|---|
@@ -71,10 +72,13 @@ than simply taking the top N.
 | [`scdef.tl.set_confident_signatures`](tl.set_confident_signatures.md) | Precompute and cache confident signatures/scores for all layers. |
 | [`scdef.tl.get_confident_signatures`](tl.get_confident_signatures.md) | Get confidence-based signatures per factor using posterior mean/variance. |
 | [`scdef.tl.get_stored_confident_signatures`](tl.get_stored_confident_signatures.md) | Load precomputed confident signatures (and optional scores) from cache. |
-| [`scdef.tl.get_biological_signature`](tl.get_biological_signature.md) | Gene signature of the top-layer factor — the programme every cell shares. |
+| [`scdef.tl.get_biological_signature`](tl.get_biological_signature.md) | Gene signature of the top-layer factor, the program shared by every cell. |
 | [`scdef.tl.get_technical_signature`](tl.get_technical_signature.md) | Consensus gene signature over the factors flagged as technical. |
 | [`scdef.tl.get_global_signature`](tl.get_global_signature.md) | Consensus gene signature over global layer-0 factors. |
 | [`scdef.tl.gsea`](tl.gsea.md) | Run Enrichr pathway enrichment for cached signatures across layers. |
+| [`scdef.tl.marker_genes`](tl.marker_genes.md) | Marker genes of every factor of every layer, ranked by their marker scores. |
+| [`scdef.tl.marker_scores`](tl.marker_scores.md) | Marker scores of the factors of one layer: genes that distinguish each factor's cells. |
+| [`scdef.tl.marker_scores_from_usages`](tl.marker_scores_from_usages.md) | Marker scores of factors from any count matrix and per-cell factor usages (cNMF gene spectra scores). |
 
 ### Batch and technical structure
 

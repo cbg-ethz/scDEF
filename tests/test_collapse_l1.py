@@ -1051,3 +1051,36 @@ def test_first_fit_does_not_collapse_layer_sizes(monkeypatch):
     model.fit(n_epoch=1, collapse_l1_fraction=0.8)
 
     assert updated_sizes == []
+
+
+def test_refit_sanitize_keeps_two_layers_when_all_widths_equal():
+    # a refit whose upper layers all have the width of L0 keeps two layers, such that the warm start does not fail
+    # ("Collapsed hierarchy must keep at least two layers")
+    model = _make_model_with_pmeans([3, 3, 3, 1])
+    sizes, old_keep = model._sanitize_refit_layer_sizes([3, 3, 3, 3], [0, 1, 2, 3])
+    assert sizes == [3, 3]
+    assert old_keep == [0, 1]
+    sizes, old_keep = model._sanitize_refit_layer_sizes(
+        [1, 1, 1, 1, 1, 1], [0, 1, 2, 3, 4, 5]
+    )
+    assert sizes == [1, 1]
+    assert old_keep == [0, 1]
+    # otherwise the same as _sanitize_layer_sizes
+    assert model._sanitize_refit_layer_sizes(
+        [17, 12, 6, 3, 3, 1], list(range(6))
+    ) == model._sanitize_layer_sizes([17, 12, 6, 3, 3, 1], list(range(6)))
+    # a one-layer model stays one layer
+    assert model._sanitize_refit_layer_sizes([5], [0]) == ([5], [0])
+
+
+def test_build_collapsed_refit_init_two_equal_layers():
+    layer_sizes = [3, 3, 3, 1]
+    model = _make_model_with_pmeans(layer_sizes)
+    init_z, init_w, _, _ = model._build_collapsed_refit_init(
+        [0, 1],
+        factor_lists=[np.arange(s, dtype=int) for s in layer_sizes],
+        layer_names=model.layer_names,
+    )
+    assert len(init_z) == 2 and len(init_w) == 2
+    assert init_z[1].shape == (model.n_cells, 3)
+    assert init_w[1].shape == (3, 3)

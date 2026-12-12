@@ -33,6 +33,34 @@ from scdef.utils.jax_utils import lognormal_sample, lognormal_entropy, gamma_log
 logging.basicConfig()
 
 
+def window_converged(
+    losses: Sequence[float], patience: int, tolerance: float
+) -> Tuple[bool, float]:
+    """Windowed early-stopping rule (``stopping="window"`` in [`fit`][scdef.scDEF.fit]).
+
+    Compares the best loss of the last ``patience`` epochs with the best loss before them, and reports convergence
+    when the relative gain is below ``patience * tolerance``, that is, below ``tolerance`` per epoch on average. A
+    sporadic tiny new minimum does not reset it, as it does the default rule (``tolerance`` must be missed in
+    ``patience`` consecutive epochs), which on large data sets can keep training on a flat loss until ``n_epoch``.
+
+    Args:
+        losses: the loss of each epoch so far, oldest first.
+        patience: number of recent epochs in the window.
+        tolerance: relative gain per epoch below which the loss counts as flat.
+
+    Returns:
+        ``(converged, gain)``, where ``gain`` is the relative gain of the window (``nan`` while fewer than
+        ``patience + 1`` epochs have been run).
+    """
+    patience = int(patience)
+    if patience < 1 or len(losses) <= patience:
+        return False, float("nan")
+    before = float(np.min(losses[:-patience]))
+    recent = float(np.min(losses[-patience:]))
+    gain = (before - recent) / max(abs(before), 1e-12)
+    return bool(gain < patience * float(tolerance)), float(gain)
+
+
 class scDEF(object):
     """Single-cell Deep Exponential Families (scDEF) model.
 
@@ -62,13 +90,13 @@ class scDEF(object):
               ``batch_lib_sizes`` / ``batch_lib_ratio``, i.e. the per-batch Gamma prior that
               ``cell_scale`` shrinks toward, plus ``batch_indices_onehot``. This term is
               gene-*independent*, so it can only express sequencing depth, never a gene
-              programme.
+              program.
             * The **gene side** (this flag): ``gene_scale`` gets one row per batch, and
               ``gene_ratio`` / ``gene_ratio_init`` become per batch. This term is
               gene-*specific*, so it can and does absorb biology as well as technical
               differences.
 
-            ``True`` (default) is the historical behaviour. ``False`` keeps ``gene_scale`` a
+            ``True`` (default) is the historical behavior. ``False`` keeps ``gene_scale`` a
             single shared row of shape ``(1, n_genes)`` with the pooled count-derived prior,
             exactly as when no ``batch_key`` is given, while still fitting the per-batch
             ``cell_scale`` prior.
@@ -92,7 +120,7 @@ class scDEF(object):
         shrinkage_mean: target prior mean for shrinkage/factor relevance.
         top_alpha: concentration parameter for the top layer Dirichlet prior over factor proportions.
         factor_shape: shape of the prior distribution for factor-gene loadings matrix W.
-        brd_strength: BRD (Batch Relevance Determination) prior concentration parameter for factor relevance estimation.
+        brd_strength: BRD (Biological Relevance Determination) prior concentration parameter for factor relevance estimation.
         brd_mean: mean of the BRD prior for factor relevance estimation.
         use_brd: if True, use BRD prior for automatic selection of active factors.
         cell_scale_shape: precision/concentration parameter for cell-specific scaling priors.
@@ -104,6 +132,32 @@ class scDEF(object):
         hierarchy_weight: multiplier applied to coverage-derived ``alpha`` when
             ``set_alpha_from_cov`` is True (ignored otherwise).
         marginalize_alpha: if True, infer alpha from a variational posterior during training.
+        cell_alpha_by_batch: if True, scale the prior strength of each cell by its library size
+            over the median library size of its own batch, instead of over the median of all
+            cells, such that a batch sequenced to a different depth is held to the hierarchy as
+            tightly as the others. Identical to the default with a single batch.
+        likelihood: ``"negative_binomial"`` (default) or ``"poisson"``. The negative binomial has the mean of
+            the Poisson and an inverse dispersion theta per batch, shared by all genes, such that the
+            information of a gene is bounded by about theta counts per cell: under the Poisson, the most abundant genes of
+            deeply sequenced data otherwise take a factor each. The Poisson was the likelihood of scDEF up to
+            version 0.8.
+        nb_theta: the inverse dispersion of the negative binomial: ``"auto"`` (default) estimates it from the
+            data, one value per batch, from the abundant genes around the local mean of each cell (see
+            [`NB_THETA_MIN_MEAN`][scdef.scDEF.NB_THETA_MIN_MEAN]); with no abundant gene it is 1e4, the Poisson
+            limit. Or a positive number. It also sets the effective library from which ``alpha`` is derived.
+            Experimental: a sequence with one positive value per batch (in the order of ``batches``) is used through
+            the batch of each cell even when ``gene_scale`` is a single shared row (``batch_gene_scale=False``), and is
+            never learned; ``decompose_batch_effects(batch_dispersion=True)`` passes the reference's values this way.
+        learn_nb_theta: if False (default), theta stays at its estimate. If True, it stays there during the first
+            fit and is learned by maximum likelihood, one value per batch, in every later fit. A learned theta also
+            absorbs the structure the factors have not explained, which in shallow data with many cell states can
+            remove most of that structure; it is not recommended.
+        nb_dispersion: ``"batch"`` (default): one inverse dispersion per batch, shared by all genes. ``"gene"``: one
+            per gene and batch, as the ``dispersion="gene-batch"`` of scVI, such that genes noisier than the others
+            do not need factors of their own. With ``nb_theta="auto"`` each gene starts from its own moment estimate
+            around the local means, shrunk towards the shared estimate in proportion to the information of the gene
+            (see ``scDEF._nb_theta_genes``); with ``learn_nb_theta`` it is then learned, gene
+            by gene, in every fit after the first.
     """
 
     def make_corrected_data(self, layer_name: str = "scdef_corrected") -> None:
@@ -150,8 +204,40 @@ class scDEF(object):
         set_alpha_from_cov: Optional[bool] = True,
         hierarchy_weight: Optional[float] = 1.0,
         marginalize_alpha: Optional[bool] = False,
+        cell_alpha_by_batch: Optional[bool] = False,
+        likelihood: str = "negative_binomial",
+        nb_theta: Union[str, float] = "auto",
+        learn_nb_theta: bool = False,
+        nb_dispersion: str = "batch",
     ):
         self.n_cells, self.n_genes = adata.shape
+        if likelihood not in ("negative_binomial", "poisson"):
+            raise ValueError(
+                f"likelihood must be 'negative_binomial' or 'poisson', not {likelihood!r}"
+            )
+        if isinstance(nb_theta, (list, tuple, np.ndarray)):
+            nb_theta = [float(x) for x in np.asarray(nb_theta, dtype=float).ravel()]
+            if not nb_theta or min(nb_theta) <= 0:
+                raise ValueError(
+                    f"nb_theta per batch must be positive numbers, not {nb_theta!r}"
+                )
+        elif not (
+            nb_theta == "auto" or (np.isscalar(nb_theta) and float(nb_theta) > 0)
+        ):
+            raise ValueError(
+                f"nb_theta must be 'auto', a positive number or one per batch, not {nb_theta!r}"
+            )
+        self.likelihood = likelihood
+        self.nb_theta = nb_theta
+        self.learn_nb_theta = bool(learn_nb_theta)
+        if nb_dispersion not in ("batch", "gene"):
+            raise ValueError(
+                f"nb_dispersion must be 'batch' or 'gene', not {nb_dispersion!r}"
+            )
+        self.nb_dispersion = nb_dispersion
+        self._nb_theta_cache = None
+        self._nb_theta_gene_cache = None
+        self._nb_learn_theta = False
 
         self.n_batches = 1
         self.batches = [""]
@@ -159,9 +245,9 @@ class scDEF(object):
         self.batch_gene_scale = bool(batch_gene_scale)
 
         self.seed = seed
-        # How annotate_adata assigns cells at layers above 0: "tree" follows the hierarchy (a
-        # cell's cluster is the parent of its cluster one layer down); "argmax" takes each layer's
-        # largest weight independently, the behaviour before 2026-10.
+        # How annotate_adata assigns cells at layers above 0: "tree" follows the hierarchy (the
+        # cluster of a cell at each layer is the parent of the cluster one layer down); "argmax" takes each layer's
+        # largest weight independently.
         self.upper_assignment = "tree"
         # Set by decompose_batch_effects: the layer whose z is frozen as the corrected anchor.
         self.decomposition_top_layer = None
@@ -188,6 +274,7 @@ class scDEF(object):
         self.use_brd = use_brd
         self.set_alpha_from_cov = set_alpha_from_cov
         self.hierarchy_weight = float(hierarchy_weight)
+        self.cell_alpha_by_batch = bool(cell_alpha_by_batch)
         self.marginalize_alpha = bool(marginalize_alpha)
         self._marginalize_alpha_init = bool(marginalize_alpha)
 
@@ -473,6 +560,21 @@ class scDEF(object):
             obj._marginalize_alpha_init = bool(obj.marginalize_alpha)
         if not hasattr(obj, "hierarchy_weight"):
             obj.hierarchy_weight = 1.0
+        if not hasattr(obj, "cell_alpha_by_batch"):
+            obj.cell_alpha_by_batch = False
+        if not hasattr(obj, "likelihood"):
+            # models saved before the negative binomial became the default were Poisson models
+            obj.likelihood = "poisson"
+            obj.nb_theta = None
+            obj.learn_nb_theta = False
+        if not hasattr(obj, "_nb_theta_cache"):
+            obj._nb_theta_cache = None
+        if not hasattr(obj, "_nb_learn_theta"):
+            obj._nb_learn_theta = False
+        if not hasattr(obj, "nb_dispersion"):
+            obj.nb_dispersion = "batch"
+        if not hasattr(obj, "_nb_theta_gene_cache"):
+            obj._nb_theta_gene_cache = None
         if not hasattr(obj, "upper_assignment"):
             obj.upper_assignment = "tree"
         if not hasattr(obj, "decomposition_top_layer"):
@@ -507,9 +609,9 @@ class scDEF(object):
         layer_cpal: Optional[str] = "tab10",
         lightness_mult: Optional[float] = 0.15,
     ):
-        """Assign a colour palette to each layer's factors.
+        """Assign a color palette to each layer's factors.
 
-        Populates the per-layer colours the graph and UMAP plots use.
+        Populates the per-layer colors the graph and UMAP plots use.
         ``layer_cpal`` is a matplotlib colormap name (or one per layer) and
         ``lightness_mult`` spreads factors within a layer by lightness.
         """
@@ -546,12 +648,22 @@ class scDEF(object):
                         col, amount=1.0 + lightness_mult * layer_idx
                     )
 
-    def load_adata(self, adata, layer=None, batch_key=None):
+    def load_adata(
+        self,
+        adata: AnnData,
+        layer: Optional[str] = None,
+        batch_key: Optional[str] = None,
+    ) -> None:
         """Attach a new AnnData to the model.
 
         The object is **copied**, as at construction, so the caller's AnnData is
         never modified. ``layer`` names the counts layer and ``batch_key`` the
         batch column, with the same meaning as the constructor arguments.
+
+        Args:
+            adata: the AnnData to attach; the model keeps a copy.
+            layer: the layer of ``adata`` that holds the raw counts; ``None`` uses ``adata.X``.
+            batch_key: the column of ``adata.obs`` with the batch of each cell, or ``None`` for one batch.
         """
         if not isinstance(adata, AnnData):
             raise TypeError("adata must be an instance of AnnData.")
@@ -625,7 +737,7 @@ class scDEF(object):
                 #       term is gene-independent, so it can only carry sequencing depth.
                 #   (b) the GENE side -- a gene_scale row per batch, via per-batch
                 #       gene_ratio / gene_ratio_init. This term is gene-specific, so it
-                #       can absorb biological programmes as well as technical ones.
+                #       can absorb biological programs as well as technical ones.
                 # (a) always runs with >= 2 batches; (b) is gated on `batch_gene_scale`.
                 use_batch_gene_scale = bool(getattr(self, "batch_gene_scale", True))
                 if self.n_batches > 1:
@@ -832,6 +944,34 @@ class scDEF(object):
                 new_sizes.append(size)
                 new_keep.append(keep[j])
         return new_sizes, new_keep
+
+    def _sanitize_refit_layer_sizes(
+        self,
+        layer_sizes: Sequence[int],
+        old_keep: Sequence[int],
+    ) -> Tuple[List[int], List[int]]:
+        """``_sanitize_layer_sizes`` for a refit, which never collapses a deeper hierarchy to one layer.
+
+        When every layer above the first has the width of the first (after clipping), dropping the duplicate widths
+        would leave a single layer, which the warm start of a multi-layer model cannot build. The first two layers are
+        then kept (the second clipped to the width of the first), and a warning is logged.
+        """
+        pre_sizes = [int(x) for x in layer_sizes]
+        pre_keep = [int(i) for i in old_keep]
+        sizes, keep = self._sanitize_layer_sizes(pre_sizes, pre_keep)
+        if len(keep) < 2 <= len(pre_keep):
+            sizes = [pre_sizes[0], min(pre_sizes[1], pre_sizes[0])]
+            keep = pre_keep[:2]
+            self.logger.warning(
+                "Refit: every layer above %s has its width (%s factors); keeping two layers %s instead of "
+                "collapsing the hierarchy to one.",
+                self.layer_names[pre_keep[0]]
+                if pre_keep[0] < len(self.layer_names)
+                else f"L{pre_keep[0]}",
+                pre_sizes[0],
+                sizes,
+            )
+        return sizes, keep
 
     def _collapse_redundant_adjacent_layer_sizes(
         self,
@@ -1062,6 +1202,67 @@ class scDEF(object):
                 )
         return scaled
 
+    def _insert_top_refit_init(
+        self,
+        layer_sizes: Sequence[int],
+        init_z: Sequence[np.ndarray],
+        init_w: Sequence[np.ndarray],
+        min_r: float,
+    ) -> Tuple[List[int], List[np.ndarray], List[np.ndarray], List[List[int]]]:
+        """Insert, above the layer below the root of a warm start, a layer of the groups of its correlated factors.
+
+        Experimental (``fit(refit_upper="insert_top")``): the gene scores of the factors of the layer below the root
+        are their warm-start ``W`` composed down to the genes, and factors joined by a chain of pairs with a Pearson
+        correlation of at least ``min_r`` form a group. That layer keeps every factor, and a new layer is inserted
+        above it whose factors are the groups, with cell weights the sums of those of their members, ``W`` giving
+        each member its fraction of the total weight of the group and no other parent, and the weights of the root to
+        a group the sums of its weights to the members. Every other layer keeps its warm start. Nothing is inserted
+        if every group is a single factor or if all factors form one group. Returns the new layer sizes,
+        ``init_z``, ``init_w`` and the groups of more than one factor.
+        """
+        sizes = [int(x) for x in layer_sizes]
+        init_z = [np.asarray(z, dtype=np.float32) for z in init_z]
+        init_w = [np.asarray(w, dtype=np.float32) for w in init_w]
+        has_root = len(sizes) > 1 and sizes[-1] == 1
+        t = len(sizes) - 2 if has_root else len(sizes) - 1
+        if t < 1 or sizes[t] < 3:
+            return sizes, init_z, init_w, []
+        psi = init_w[t]
+        for j in range(t - 1, -1, -1):
+            psi = psi @ init_w[j]
+        corr = np.corrcoef(psi)
+        n = sizes[t]
+        label = list(range(n))
+
+        def find(i):
+            while label[i] != i:
+                label[i] = label[label[i]]
+                i = label[i]
+            return i
+
+        for a in range(n):
+            for b in range(a + 1, n):
+                if np.isfinite(corr[a, b]) and corr[a, b] >= min_r:
+                    label[find(b)] = find(a)
+        roots = sorted({find(i) for i in range(n)})
+        if len(roots) < 2 or len(roots) == n:
+            return sizes, init_z, init_w, []
+        groups = [[i for i in range(n) if find(i) == r] for r in roots]
+        z_t = init_z[t]
+        z_new = np.stack([z_t[:, g].sum(1) for g in groups], axis=1).astype(np.float32)
+        w_new = np.zeros((len(groups), n), dtype=np.float32)
+        tot = z_t.sum(0)
+        for gi, g in enumerate(groups):
+            w_new[gi, g] = tot[g] / max(float(tot[g].sum()), 1e-12)
+        init_z.insert(t + 1, z_new)
+        init_w.insert(t + 1, w_new)
+        if has_root:
+            init_w[t + 2] = np.stack(
+                [init_w[t + 2][:, g].sum(1) for g in groups], axis=1
+            ).astype(np.float32)
+        sizes.insert(t + 1, len(groups))
+        return sizes, init_z, init_w, [g for g in groups if len(g) > 1]
+
     def _build_collapsed_refit_init(
         self,
         old_keep: Sequence[int],
@@ -1070,7 +1271,9 @@ class scDEF(object):
     ) -> Tuple[List[np.ndarray], List[np.ndarray], np.ndarray, np.ndarray]:
         """Warm-start inits after dropping one or more redundant intermediate layers."""
         old_keep = [int(i) for i in old_keep]
-        if len(old_keep) < 2:
+        n_old_layers = len(layer_names if layer_names is not None else self.layer_names)
+        # a model with one layer warm-starts that layer alone; a deeper one must keep two
+        if len(old_keep) < 2 and not (len(old_keep) == 1 and n_old_layers == 1):
             raise ValueError("Collapsed hierarchy must keep at least two layers.")
 
         fl = [
@@ -1344,6 +1547,226 @@ class scDEF(object):
         self.factor_lists = [np.arange(size) for size in self.layer_sizes]
         self.set_factor_names()
 
+    NB_THETA_MIN_MEAN = 10.0
+    """Genes with at least this mean count per cell set the estimate of theta (``nb_theta="auto"``): the negative
+    binomial is there to bound the information of abundant genes, and at lower counts Poisson noise dominates and the
+    variance of a gene is mostly the structure the factors should explain."""
+    NB_THETA_NEIGHBOURS = 15
+    """Number of nearest neighbors (in ``adata.obsm["X_pca"]``) whose mean is the expected count of each cell when theta
+    is estimated."""
+
+    def _nb_theta_rows(self) -> np.ndarray:
+        """The inverse dispersion of the negative binomial for each gene-scale row (batch), estimated or given, cached.
+
+        With ``nb_theta="auto"``: a method-of-moments estimate of a dispersion shared by the abundant genes (mean
+        count at least [`NB_THETA_MIN_MEAN`][scdef.scDEF.NB_THETA_MIN_MEAN] per cell), phi = sum((x - mu)^2 - x) /
+        sum(mu^2), where mu is the local mean of each cell: the library-scaled mean of the
+        [`NB_THETA_NEIGHBOURS`][scdef.scDEF.NB_THETA_NEIGHBOURS] nearest neighbors of the cell in ``adata.obsm["X_pca"]``
+        (the cell excluded), among the cells of the same gene-scale row. theta = 1 / phi for each row, or the pooled value for a
+        row with fewer than 100 cells. With no abundant gene the counts have no measurable overdispersion and theta
+        is 1e4, where the negative binomial equals the Poisson for these counts. Local neighborhoods are used because
+        the variation left inside coarser groups includes cell states they do not resolve, which is structure, not
+        noise; for the same reason theta is not learned by default (``learn_nb_theta``). Without ``X_pca``, a PCA of
+        the log-normalized counts is used.
+        """
+        if getattr(self, "_nb_theta_cache", None) is not None:
+            return np.asarray(self._nb_theta_cache, dtype=float)
+        if self._nb_theta_per_batch():
+            th = np.asarray(self.nb_theta, dtype=float)
+            n_b = int(np.asarray(self.batch_indices_onehot).shape[1])
+            if th.shape != (n_b,):
+                raise ValueError(
+                    f"nb_theta has {th.size} values but the model has {n_b} batches."
+                )
+            self._nb_theta_cache = np.clip(th, 1e-2, 1e4)
+            return self._nb_theta_cache
+        onehot = np.asarray(self._gene_scale_onehot())
+        n_rows = onehot.shape[1] if onehot.ndim == 2 else 1
+        if self.nb_theta != "auto":
+            self._nb_theta_cache = np.full(n_rows, float(self.nb_theta))
+            return self._nb_theta_cache
+        X = np.asarray(self.X, dtype=float)
+        genes = np.where(X.mean(0) >= self.NB_THETA_MIN_MEAN)[0]
+        if genes.size == 0:
+            self._nb_theta_cache = np.full(n_rows, 1e4)
+            self.logger.info(
+                "No gene has a mean of at least %g counts per cell: the negative binomial is set to its Poisson limit "
+                "(theta 1e4).",
+                self.NB_THETA_MIN_MEAN,
+            )
+            return self._nb_theta_cache
+        num, den, counts = self._nb_local_moments(genes)
+        num, den = num.sum(1), den.sum(1)
+        pooled = float(den.sum() / num.sum()) if num.sum() > 0 else 1e4
+        theta = np.array(
+            [
+                den[r] / num[r] if (counts[r] >= 100 and num[r] > 0) else pooled
+                for r in range(n_rows)
+            ]
+        )
+        self._nb_theta_cache = np.clip(theta, 1e-2, 1e4)
+        self.logger.info(
+            "Inverse dispersion of the negative binomial estimated from the data (%d abundant genes): %s",
+            genes.size,
+            ", ".join(f"{t:.3g}" for t in self._nb_theta_cache),
+        )
+        return self._nb_theta_cache
+
+    def _nb_local_moments(self, genes: np.ndarray):
+        """The moments of the counts of ``genes`` around the local mean of each cell, per gene-scale row: sum((x - mu)^2 -
+        x) and sum(mu^2) over the cells of the row (two arrays of rows by genes), and the number of cells of each row.
+        mu is the library-scaled mean of the [`NB_THETA_NEIGHBOURS`][scdef.scDEF.NB_THETA_NEIGHBOURS] nearest
+        neighbors of the cell in ``adata.obsm["X_pca"]`` among the cells of the same row (the cell excluded); without ``X_pca``, a PCA
+        of the log-normalized counts is used. A row with fewer than three cells gets zeros.
+        """
+        import scipy.sparse as sps
+        from sklearn.neighbors import NearestNeighbors
+
+        onehot = np.asarray(self._gene_scale_onehot())
+        n_rows = onehot.shape[1] if onehot.ndim == 2 else 1
+        X = np.asarray(self.X, dtype=float)
+        lib = X.sum(1)
+        if "X_pca" in self.adata.obsm:
+            pca = np.asarray(self.adata.obsm["X_pca"])[:, :50]
+        else:
+            from sklearn.decomposition import PCA
+
+            logn = np.log1p(X / np.maximum(lib[:, None], 1.0) * float(np.median(lib)))
+            pca = PCA(
+                n_components=min(50, X.shape[1] - 1, X.shape[0] - 1),
+                random_state=self.seed,
+            ).fit_transform(logn)
+        s = lib / np.median(lib)
+        row = (
+            onehot.argmax(1)
+            if onehot.ndim == 2 and onehot.shape[1] > 1
+            else np.zeros(X.shape[0], dtype=int)
+        )
+        num = np.zeros((n_rows, len(genes)))
+        den = np.zeros((n_rows, len(genes)))
+        for r in range(n_rows):
+            idx = np.where(row == r)[0]
+            k = int(min(self.NB_THETA_NEIGHBOURS, len(idx) - 1))
+            if k < 2:
+                continue
+            nn = (
+                NearestNeighbors(n_neighbors=k + 1)
+                .fit(pca[idx])
+                .kneighbors(pca[idx], return_distance=False)[:, 1:]
+            )
+            A = sps.csr_matrix(
+                (np.ones(nn.size), (np.repeat(np.arange(len(idx)), k), nn.ravel())),
+                shape=(len(idx), len(idx)),
+            )
+            Xr = X[np.ix_(idx, genes)]
+            sr = s[idx]
+            mu = sr[:, None] * (A @ Xr) / np.maximum(A @ sr, 1e-12)[:, None]
+            num[r] = ((Xr - mu) ** 2 - Xr).sum(0)
+            den[r] = (mu**2).sum(0)
+        return num, den, np.bincount(row, minlength=n_rows)
+
+    NB_THETA_GENE_PRIOR_MEAN = 1.0
+    """With ``nb_dispersion="gene"``, the per-gene moment estimate of the dispersion is shrunk towards the shared one,
+    which counts as much as a gene with this mean count per cell: a gene of mean 10 keeps about 99% of its own
+    estimate, a gene of mean 0.1 about 1%."""
+
+    def _nb_theta_genes(self) -> np.ndarray:
+        """The inverse dispersion of each gene in each gene-scale row (``nb_dispersion="gene"``), rows by genes, cached.
+
+        With ``nb_theta="auto"``: phi_g = (sum((x - mu)^2 - x) + w phi) / (sum(mu^2) + w) over the cells of the row,
+        with mu the local means of [`_nb_local_moments`][scdef.scDEF._nb_local_moments], phi the shared dispersion
+        of the row ([`_nb_theta_rows`][scdef.scDEF._nb_theta_rows]) and w the number of cells of the row times
+        [`NB_THETA_GENE_PRIOR_MEAN`][scdef.scDEF.NB_THETA_GENE_PRIOR_MEAN] squared, such that genes with few counts
+        keep about the shared value. theta_g = 1 / phi_g, clipped to [1e-2, 1e4]. A row with fewer than 100 cells
+        uses the moments pooled over rows. With a given ``nb_theta``, every gene starts from it.
+        """
+        if getattr(self, "_nb_theta_gene_cache", None) is not None:
+            return np.asarray(self._nb_theta_gene_cache, dtype=float)
+        th_rows = self._nb_theta_rows()
+        n_rows = len(th_rows)
+        if self.nb_theta != "auto" or np.all(th_rows >= 1e4):
+            self._nb_theta_gene_cache = np.repeat(
+                th_rows[:, None], self.n_genes, axis=1
+            )
+            return self._nb_theta_gene_cache
+        num, den, counts = self._nb_local_moments(np.arange(self.n_genes))
+        num_p, den_p = num.sum(0), den.sum(0)
+        theta = np.empty((n_rows, self.n_genes))
+        for r in range(n_rows):
+            nr, dr = (num[r], den[r]) if counts[r] >= 100 else (num_p, den_p)
+            w = (
+                max(int(counts[r]) if counts[r] >= 100 else int(counts.sum()), 1)
+                * self.NB_THETA_GENE_PRIOR_MEAN**2
+            )
+            phi = (nr + w / th_rows[r]) / (dr + w)
+            theta[r] = np.where(phi > 0, 1.0 / np.maximum(phi, 1e-12), 1e4)
+        self._nb_theta_gene_cache = np.clip(theta, 1e-2, 1e4)
+        q = np.quantile(np.log10(self._nb_theta_gene_cache), [0.1, 0.5, 0.9], axis=1)
+        self.logger.info(
+            "Inverse dispersion of the negative binomial estimated per gene; median (10%%-90%%) per batch: %s",
+            ", ".join(
+                f"{10**q[1, r]:.3g} ({10**q[0, r]:.3g}-{10**q[2, r]:.3g})"
+                for r in range(n_rows)
+            ),
+        )
+        return self._nb_theta_gene_cache
+
+    def _nb_theta_per_batch(self) -> bool:
+        """Whether theta was given as one value per batch (experimental): used through the batch of each cell
+        (``batch_indices_onehot``) rather than through the ``gene_scale`` rows, and never learned.
+        """
+        return isinstance(getattr(self, "nb_theta", None), (list, tuple, np.ndarray))
+
+    def _nb_theta_onehot(self):
+        """Cell-to-theta-row indicator: the batch when theta is given per batch, else the ``gene_scale`` row."""
+        return (
+            self.batch_indices_onehot
+            if self._nb_theta_per_batch()
+            else self._gene_scale_onehot()
+        )
+
+    def _nb_theta_value(self) -> float:
+        """The estimated or given inverse dispersion, pooled over the gene-scale rows (their mean)."""
+        return float(np.mean(self._nb_theta_rows()))
+
+    def _information_lib_sizes(self) -> np.ndarray:
+        """The information of each cell that sets ``alpha``: the library size under the Poisson, and the effective
+        library sum_g x theta / (x + theta) under the negative binomial, which approaches the library size for
+        large theta."""
+        lib = np.asarray(self.batch_lib_sizes, dtype=float)
+        if getattr(self, "likelihood", "poisson") == "negative_binomial":
+            onehot = np.asarray(self._nb_theta_onehot())
+            X = np.asarray(self.X, dtype=float)
+            if getattr(self, "nb_dispersion", "batch") == "gene":
+                tg = self._nb_theta_genes()
+                th = (
+                    (onehot @ tg)
+                    if (onehot.ndim == 2 and onehot.shape[1] == tg.shape[0])
+                    else np.exp(np.log(tg).mean(0))[None, :]
+                )
+                return (X * th / (X + th)).sum(1)
+            th = (
+                (onehot @ self._nb_theta_rows())
+                if onehot.ndim == 2
+                else np.full(lib.shape, self._nb_theta_value())
+            )
+            return (X * th[:, None] / (X + th[:, None])).sum(1)
+        return lib
+
+    def nb_theta_values(self) -> Optional[np.ndarray]:
+        """The inverse dispersion of the negative binomial per gene-scale row (batch), or None under the Poisson.
+        With ``nb_dispersion="gene"``, an array of gene-scale rows by genes."""
+        if getattr(self, "likelihood", "poisson") != "negative_binomial":
+            return None
+        if self._nb_theta_per_batch():
+            return np.asarray(self._nb_theta_rows(), dtype=float)
+        gp = np.asarray(self.global_params[0])
+        if gp.shape[0] < 3:
+            return None
+        if getattr(self, "nb_dispersion", "batch") == "gene":
+            return np.exp(np.clip(gp[2], np.log(1e-2), np.log(1e4)))
+        return np.exp(np.clip(gp[2].mean(axis=-1), np.log(1e-2), np.log(1e4)))
+
     def update_model_priors(self, update_alpha_from_cov: bool = True):
         """Recompute the prior hyperparameters from the data and layer sizes.
 
@@ -1384,12 +1807,25 @@ class scDEF(object):
 
             self.w_priors.append([prior_shapes, prior_rates])
 
-        self.cell_alpha_factor = self.batch_lib_sizes / float(
-            np.median(self.batch_lib_sizes)
-        )
+        lib = self._information_lib_sizes()
+        onehot = np.asarray(self.batch_indices_onehot)
+        if (
+            getattr(self, "cell_alpha_by_batch", False)
+            and onehot.ndim == 2
+            and onehot.shape[1] > 1
+        ):
+            # each cell relative to the median library size of its own batch
+            med = np.full(lib.shape, float(np.median(lib)))
+            for i in range(onehot.shape[1]):
+                cells = onehot[:, i] > 0
+                if cells.any():
+                    med[cells] = float(np.median(lib[cells]))
+            self.cell_alpha_factor = jnp.asarray(lib / med)
+        else:
+            self.cell_alpha_factor = jnp.asarray(lib / float(np.median(lib)))
         if self.set_alpha_from_cov and update_alpha_from_cov:
             self.alpha = (
-                float(np.median(self.batch_lib_sizes))
+                float(np.median(lib))
                 / float(self.layer_sizes[0])
                 * self.hierarchy_weight
             )
@@ -1464,15 +1900,30 @@ class scDEF(object):
 
         return keep_mask
 
+    def _brd_exception_threshold(self, brd_exceptional, brd, reference) -> float:
+        """The BRD above which a layer-0 factor without a clear parent is kept: a number, or ``"tree_median"``,
+        the median BRD of the factors that fit the tree (``reference``), such that the exception keeps factors at
+        least as gene-specific as a typical node of the tree independently of the scale of the BRD.
+        """
+        if isinstance(brd_exceptional, str):
+            if brd_exceptional != "tree_median":
+                raise ValueError(
+                    f"brd_exceptional must be a number or 'tree_median', not {brd_exceptional!r}"
+                )
+            ref = np.asarray(brd)[np.asarray(reference, dtype=bool)]
+            return float(np.nanmedian(ref)) if ref.size else np.inf
+        return float(brd_exceptional)
+
     def get_effective_factors(
         self,
         brd_min: Optional[float] = 1.0,
         ard_min: Optional[float] = 0.001,
         clarity_min: Optional[float] = 0.5,
         n_eff_parents_max: float = 1.5,
-        brd_exceptional: Optional[float] = None,
+        brd_exceptional: Optional[Union[float, str]] = None,
         local_l0_scores: bool = False,
         min_cells: Optional[float] = 0.001,
+        programme_cells_max: Optional[float] = None,
         batch_purity_max: Optional[float] = None,
         batch_purity_soft_max: Optional[float] = None,
     ) -> np.ndarray:
@@ -1483,7 +1934,10 @@ class scDEF(object):
         Factors must clear ``brd_min`` and ``ard_min``, and either
         ``clarity_min`` or ``n_eff_parents_max`` depending on which hierarchy
         diagnostics are available; ``brd_exceptional`` keeps a high-relevance
-        factor regardless.
+        factor that fails these criteria. The criteria have the meaning of the arguments of the same names of
+        [`filter_factors`][scdef.scDEF.filter_factors]; ``min_cells`` is the smallest number of
+        cells assigned to a layer-0 factor (by its largest normalized weight), where a value below 1
+        is a fraction of all cells, and at least 10 cells.
 
         Returns:
             Integer indices into layer 0.
@@ -1544,7 +1998,12 @@ class scDEF(object):
                 valid = np.isfinite(brd) & np.isfinite(ard) & np.isfinite(clarity)
                 tree_ok = clarity >= float(clarity_min)
                 if brd_exceptional is not None:
-                    tree_ok = tree_ok | (brd >= float(brd_exceptional))
+                    tree_ok = tree_ok | (
+                        brd
+                        >= self._brd_exception_threshold(
+                            brd_exceptional, brd, valid & tree_ok & (brd >= brd_min)
+                        )
+                    )
             elif "avg_n_eff_parents" in factor_obs_l0.columns:
                 avg_vals = factor_obs_l0["avg_n_eff_parents"].to_numpy(dtype=float)[
                     valid_idx
@@ -1553,8 +2012,23 @@ class scDEF(object):
                 avg_neff[original_idx_f] = avg_vals
                 valid = np.isfinite(brd) & np.isfinite(ard) & np.isfinite(avg_neff)
                 tree_ok = avg_neff <= float(n_eff_parents_max)
+                fits_tree = tree_ok.copy()
+                if programme_cells_max is not None:
+                    # a factor that is the largest part of almost no cell is a program, not a population, and
+                    # may be shared across branches: it does not need a single clear parent
+                    prog_max = (
+                        max(10.0, float(programme_cells_max) * self.n_cells)
+                        if programme_cells_max < 1.0
+                        else float(programme_cells_max)
+                    )
+                    tree_ok = tree_ok | (counts < prog_max)
                 if brd_exceptional is not None:
-                    tree_ok = tree_ok | (brd >= float(brd_exceptional))
+                    tree_ok = tree_ok | (
+                        brd
+                        >= self._brd_exception_threshold(
+                            brd_exceptional, brd, valid & fits_tree & (brd >= brd_min)
+                        )
+                    )
             else:
                 clarity_vals = factor_obs_l0["clarity_score_01"].to_numpy(dtype=float)[
                     valid_idx
@@ -1564,7 +2038,12 @@ class scDEF(object):
                 valid = np.isfinite(brd) & np.isfinite(ard) & np.isfinite(clarity)
                 tree_ok = clarity >= float(clarity_min)
                 if brd_exceptional is not None:
-                    tree_ok = tree_ok | (brd >= float(brd_exceptional))
+                    tree_ok = tree_ok | (
+                        brd
+                        >= self._brd_exception_threshold(
+                            brd_exceptional, brd, valid & tree_ok & (brd >= brd_min)
+                        )
+                    )
 
             pass_mask = valid & (brd >= brd_min) & tree_ok & (ard >= ard_min * ard_sum)
             if use_batch_purity:
@@ -1605,9 +2084,9 @@ class scDEF(object):
 
         Called by [`fit`][scdef.scDEF.fit] on the first pass. Each ``init_*`` argument
         supplies a warm start for the corresponding quantity instead of drawing
-        from the prior — this is how [`scdef.from_reference`][scdef.from_reference] and
-        [`scdef.decompose_batch_effects`][scdef.decompose_batch_effects] carry a fitted hierarchy into a
-        new model.
+        from the prior, as [`scdef.from_reference`][scdef.from_reference] and
+        [`scdef.decompose_batch_effects`][scdef.decompose_batch_effects] do to start a new model from a
+        fitted hierarchy.
         """
         rngs = random.split(random.PRNGKey(self.seed), self.n_layers)
         init_z_provided = init_z is not None
@@ -1666,14 +2145,28 @@ class scDEF(object):
             m = jnp.array(m, dtype=jnp.float32)
             v = jnp.array(v, dtype=jnp.float32)
 
-            self.global_params = [
-                jnp.array(
-                    (
-                        jnp.log(m**2 / jnp.sqrt(m**2 + v)),
-                        jnp.log(jnp.sqrt(jnp.log(1 + v / (m**2)))),
+            gs_rows = (
+                jnp.log(m**2 / jnp.sqrt(m**2 + v)),
+                jnp.log(jnp.sqrt(jnp.log(1 + v / (m**2)))),
+            )
+            if getattr(self, "likelihood", "poisson") == "negative_binomial":
+                # third row: log inverse dispersion, one value per gene-scale row (batch), repeated over genes
+                if getattr(self, "nb_dispersion", "batch") == "gene":
+                    # one value per gene and gene-scale row
+                    th_g = jnp.asarray(self._nb_theta_genes(), dtype=gs_rows[0].dtype)
+                    if th_g.shape != gs_rows[0].shape:
+                        th_g = jnp.exp(
+                            jnp.mean(jnp.log(th_g), axis=0, keepdims=True)
+                        ) * jnp.ones_like(gs_rows[0])
+                    gs_rows = gs_rows + (jnp.log(th_g),)
+                else:
+                    th_rows = jnp.asarray(self._nb_theta_rows(), dtype=gs_rows[0].dtype)
+                    if th_rows.shape[0] != gs_rows[0].shape[0]:
+                        th_rows = jnp.full((gs_rows[0].shape[0],), jnp.mean(th_rows))
+                    gs_rows = gs_rows + (
+                        jnp.log(th_rows)[:, None] * jnp.ones_like(gs_rows[0]),
                     )
-                ),
-            ]
+            self.global_params = [jnp.array(gs_rows)]
         else:
             self.local_params = [self.local_params[0]]
             self.global_params = [self.global_params[0]]
@@ -1727,9 +2220,8 @@ class scDEF(object):
                 m = jnp.clip(jnp.asarray(z_init_layer, dtype=jnp.float32), clip, 1e6)
                 # With ``z_init_layer_floor`` (``fit`` with the default concentration),
                 # ``a`` is ``z_init_concentration`` at layer 0, at least 10 above it and
-                # at least 100 at the root; the per-layer values were computed but never
-                # used before 2026-11-04. Otherwise a concentration chosen by the caller
-                # is used at every layer, as before (iscDEF's marker-based inits rely on it).
+                # at least 100 at the root. Otherwise a concentration chosen by the caller
+                # is used at every layer (iscDEF's marker-based inits rely on it).
                 a = (
                     max(a, z_init_concentration)
                     if z_init_layer_floor
@@ -2165,7 +2657,7 @@ class scDEF(object):
     ):
         """Re-initialize the layer-0 factors, splitting mixture factors.
 
-        Factors that mix several programmes are identified (or supplied via
+        Factors that mix several programs are identified (or supplied via
         ``mixture_factors``) and re-seeded, so a further fit can resolve them
         into separate factors instead of leaving them blended.
         """
@@ -2489,7 +2981,42 @@ class scDEF(object):
         # ll_zero = -jnp.sum(lam)
 
         # ll = ll_nz + ll_zero
-        ll = jnp.sum(vmap(poisson.logpmf)(jnp.array(batch), mean_bottom))
+        if getattr(self, "likelihood", "poisson") == "negative_binomial":
+            # Negative binomial with mean mean_bottom and inverse dispersion theta, one per gene-scale row (batch)
+            # and shared by all genes: the row of log theta is averaged over genes, so all its entries receive the
+            # same gradient and stay equal. theta is held at its initial value until learning is switched on (in the
+            # refit; see fit()).
+            # With nb_dispersion="gene" every gene keeps its own value.
+            log_theta = jnp.clip(
+                gene_budget_params[2]
+                if getattr(self, "nb_dispersion", "batch") == "gene"
+                else jnp.mean(gene_budget_params[2], axis=-1, keepdims=True)
+                * jnp.ones_like(gene_budget_params[2]),
+                jnp.log(1e-2),
+                jnp.log(1e4),
+            )
+            if not getattr(self, "_nb_learn_theta", False):
+                log_theta = jax.lax.stop_gradient(log_theta)
+            if self._nb_theta_per_batch():
+                # experimental: one fixed theta per batch through the batch of each cell, with a shared gene_scale
+                th_b = jnp.asarray(self._nb_theta_rows(), dtype=log_theta.dtype)
+                theta = self.batch_indices_onehot[indices].dot(th_b)[
+                    :, None
+                ] * jnp.ones_like(log_theta[:1])
+            else:
+                theta = gene_batch_onehot.dot(jnp.exp(log_theta))
+            x = jnp.asarray(batch)
+            mu = jnp.maximum(mean_bottom, 1e-8)
+            log1p_ratio = jnp.log1p(mu / theta)
+            ll = jnp.sum(
+                jax.scipy.special.gammaln(x + theta)
+                - jax.scipy.special.gammaln(theta)
+                - jax.scipy.special.gammaln(x + 1.0)
+                - theta * log1p_ratio
+                + x * (jnp.log(mu) - jnp.log(theta) - log1p_ratio)
+            )
+        else:
+            ll = jnp.sum(vmap(poisson.logpmf)(jnp.array(batch), mean_bottom))
         # x = jnp.asarray(batch)
         # x = jnp.maximum(x, 0.0)
         # x = jnp.rint(x).astype(jnp.int32)   # counts should be ints
@@ -2743,6 +3270,8 @@ class scDEF(object):
         refit_relevance_max_ratio: float = 50.0,
         refit_rescale_w_by_layer_sizes: bool = True,
         freeze_w: bool = False,
+        refit_upper: Optional[str] = None,
+        refit_merge_min_r: float = 0.2,
         **kwargs: Any,
     ) -> None:
         """Fit scDEF, warm-starting from a previous fit when available.
@@ -2757,9 +3286,9 @@ class scDEF(object):
                 Defaults to ``None``, meaning **use it when it applies**: it is
                 enabled unless ``nmf_init`` is set or ``pca_key`` is absent from
                 ``adata.obsm``, in which case the default initialization is used
-                and the reason is logged. Pass ``True`` to require it — that
-                raises if the PCA embedding is missing rather than falling back —
-                or ``False`` to switch it off. Ignored on a refit either way,
+                and the reason is logged. Pass ``True`` to require it, which
+                raises an error if the PCA embedding is missing instead of falling
+                back, or ``False`` to switch it off. Ignored on a refit either way,
                 which warm-starts from the previous posterior.
             pca_key: ``adata.obsm`` key for PCA coordinates used for KMeans L0
                 clustering and the centroid dendrogram (default ``"X_pca"``).
@@ -2773,8 +3302,8 @@ class scDEF(object):
                 cell mass across factors: lower values explore more factors per cell.
                 If ``None`` (default), ``10`` with the hierarchical init, which
                 keeps the initial ``z`` close to its cluster labels, and otherwise
-                ``min(0.5, alpha / 10)`` — 10% of the prior concentration, capped at
-                0.5; with the default, layers above 0 use at least 10 and the root
+                ``min(0.5, alpha / 10)``, which is 10% of the prior concentration
+                capped at 0.5; with the default, layers above 0 use at least 10 and the root
                 at least 100. An explicit float is used at every layer.
             n_rounds: number of rounds to run the optimization.
             pretraining: whether to run ``pretrain`` before standard fit.
@@ -2817,6 +3346,13 @@ class scDEF(object):
                 (optionally capped by ``refit_relevance_max_ratio``).
             refit_relevance_max_ratio: max/min ratio across factors after relevance
                 rescaling on refit. Set to ``None`` to disable the ratio cap.
+            refit_upper: experimental, on refit only, and off by default. ``"insert_top"`` keeps every layer of the
+                previous fit as warm start and inserts, above the layer below the root, a layer whose factors are
+                the groups of factors of that layer whose gene scores correlate at least ``refit_merge_min_r``
+                (Pearson), with [`_insert_top_refit_init`][scdef.scDEF._insert_top_refit_init]. ``None`` (default)
+                keeps the upper layers of the previous fit.
+            refit_merge_min_r: experimental, with ``refit_upper="insert_top"`` only: the correlation of the gene
+                scores at or above which two factors of the layer below the root are grouped.
             refit_rescale_w_by_layer_sizes: on refit only, multiply each warm-started
                 ``W`` layer by ``old_K / new_K`` so loadings match the ``1 / K`` cold-start
                 convention when layer widths change (for example after ``filter_factors``).
@@ -2842,7 +3378,9 @@ class scDEF(object):
                 * ``lr`` (default ``0.1``): learning rate for the global
                   variational parameters; ``local_lr`` (default ``0.01``) for
                   the per-cell ones.
-                * ``batch_size`` (default ``256``): cells per minibatch.
+                * ``batch_size`` (default ``"auto"``): cells per minibatch; ``"auto"`` is 256,
+                  or more for data sets with more than 23,040 cells, such that an epoch has at most
+                  [`MAX_STEPS_PER_EPOCH`][scdef.scDEF.MAX_STEPS_PER_EPOCH] minibatches.
                 * ``num_samples`` (default ``100``): Monte Carlo samples used
                   for the gradient estimate. Lower is faster and noisier.
                 * ``min_epochs`` (default ``50``), ``tolerance`` (default
@@ -2850,11 +3388,23 @@ class scDEF(object):
                   rule described above. ``tolerance`` is on the *relative*
                   improvement, so it is comparable across data sets whatever the
                   scale of the loss.
-                * ``filter`` (default ``True``): prune the **upper** layers at
-                  the end of the fit, via ``filter_factors(upper_only=True)``.
-                  Layer 0 is deliberately left intact — filtering it is a
+                * ``stopping`` (default ``"consecutive"``, the rule above): with
+                  ``"window"``, training stops once the best loss of the last
+                  ``patience`` epochs improves on the best loss before them by
+                  less than ``patience * tolerance``, relatively
+                  ([`window_converged`][scdef.models._scdef.window_converged]).
+                  A sporadic tiny new minimum resets the default rule but not
+                  this one, which on large data sets can otherwise keep training
+                  on a flat loss until ``n_epoch``.
+                * ``filter`` (default ``True`` on the first fit, ``False`` on a
+                  refit): prune the **upper** layers at the end of the fit, via
+                  ``filter_factors(upper_only=True)``. A refit leaves its upper
+                  layers whole such that the filter applied after it judges the
+                  layer-0 factors against every upper factor of the refit; filter
+                  after a refit before analyzing the model (some upper factors
+                  may hold no cells until then). Layer 0 is left intact, as filtering it is a
                   separate, explicit step
-                  ([`filter_factors`][scdef.tl.filter_factors]), so that the thresholds
+                  ([`filter_factors`][scdef.tl.filter_factors]), such that the thresholds
                   can be chosen from the diagnostics. Has no effect when
                   ``use_brd=False``.
                 * ``annotate`` (default ``True``): write the cell scores and
@@ -2870,6 +3420,21 @@ class scDEF(object):
             workflow. During refit, upper-layer sizes are clipped to the geometric
             template when ``force_decay_factor`` is True before rebuilding the hierarchy.
         """
+        if (
+            getattr(self, "likelihood", "poisson") == "negative_binomial"
+            and getattr(self, "learn_nb_theta", False)
+            and getattr(self, "_has_fit", False)
+            and not getattr(self, "_nb_learn_theta", False)
+            and not self._nb_theta_per_batch()
+        ):
+            # theta was held at its initial value in the first fit, such that the factors formed; from now on it is
+            # learned. The training step is traced again.
+            self._nb_learn_theta = True
+            self._learn_jit_cache = None
+            self._learn_step_cache = None
+            self.logger.info(
+                "Learning the inverse dispersion of the negative binomial in this fit."
+            )
         # `hierarchical_init=None` (the default) means "use it where it applies".
         # It is the better initialization and should not have to be asked for, but
         # a hard default of True would break two ordinary calls: `fit()` on a model
@@ -2879,9 +3444,12 @@ class scDEF(object):
         # `hierarchical_init=True` keeps raising, since the caller asked for it by
         # name and a silent fallback would hide that they did not get it.
         hierarchical_init_requested = hierarchical_init is True
+        is_refit = bool(getattr(self, "_has_fit", False))
         if hierarchical_init is None:
             hierarchical_init = not nmf_init and pca_key in self.adata.obsm
-            if not hierarchical_init and not nmf_init:
+            # A refit warm-starts from the previous posterior, so the default
+            # initialization does not apply to it and is not reported.
+            if not hierarchical_init and not nmf_init and not is_refit:
                 self.logger.info(
                     f"Using the default initialization: no {pca_key!r} in "
                     "adata.obsm. Computing a PCA before constructing the model "
@@ -2901,17 +3469,14 @@ class scDEF(object):
         if z_init_concentration is None:
             if hierarchical_init:
                 # The hierarchical init's z comes from cluster labels, so draw the
-                # initial means close to them: with the diffuse draw below
-                # (concentration ~0.06 on the planaria) one epoch in, the factors
-                # resolved none of the cell types that the k-means labels resolve
-                # (30 of 51), and the fit rebuilt its clusters from scratch, coarser.
+                # initial means close to them: with the diffuse draw below the fit
+                # discards the clusters and rebuilds coarser ones.
                 z_init_concentration = 10.0
             else:
                 # Default: 10% of alpha, capped at 0.5.  Keeps init more diffuse
                 # than the prior (sensitivity to rare populations) without the
                 # extreme mismatch that breeds "zombie" factors on small datasets.
                 z_init_concentration = min(0.5, float(self.alpha) / 10.0)
-        is_refit = bool(getattr(self, "_has_fit", False))
         if hierarchical_init and is_refit:
             # It still chose the initial concentration above; only the k-means
             # initialization itself is skipped. Warn only when it was asked for.
@@ -2924,6 +3489,10 @@ class scDEF(object):
         refit_old_keep: Optional[List[int]] = None
         pending_reference_init: Optional[Mapping[str, Any]] = None
         init_gene_scale = None
+        if refit_upper not in (None, "insert_top"):
+            raise ValueError("refit_upper must be None or 'insert_top'.")
+        insert_top = refit_upper == "insert_top"
+        inserted_at: Optional[int] = None
         if is_refit:
             # Keep original kept indices before resizing; update_model_size resets factor_lists.
             old_layer_sizes = np.array(self.layer_sizes).copy()
@@ -3007,7 +3576,7 @@ class scDEF(object):
                         if layer_sizes[i] > template[i]:
                             layer_sizes[i] = template[i]
                 n_before_sanitize = len(old_keep)
-                layer_sizes, old_keep = self._sanitize_layer_sizes(
+                layer_sizes, old_keep = self._sanitize_refit_layer_sizes(
                     layer_sizes, old_keep
                 )
                 if len(old_keep) < n_before_sanitize:
@@ -3022,12 +3591,31 @@ class scDEF(object):
                     range(n_original)
                 )
                 warm_start_all_layers = hierarchy_changed or not force_decay_factor
-            if refit_top_factors is None and warm_start_all_layers:
+            if refit_top_factors is None and (warm_start_all_layers or insert_top):
                 init_z, init_w, init_brd, init_ard = self._build_collapsed_refit_init(
                     old_keep,
                     factor_lists=old_factor_lists,
                     layer_names=old_layer_names,
                 )
+            if insert_top and refit_top_factors is None:
+                n_layers_before = len(layer_sizes)
+                layer_sizes, init_z, init_w, merged = self._insert_top_refit_init(
+                    layer_sizes, init_z, init_w, float(refit_merge_min_r)
+                )
+                if merged:
+                    hierarchy_changed = True
+                    warm_start_all_layers = True
+                    has_root_now = int(layer_sizes[-1]) == 1
+                    inserted_at = (
+                        n_layers_before - 1 if has_root_now else n_layers_before
+                    )
+                    self.logger.info(
+                        "Refit: inserted a layer above the groups of factors of the layer below the root whose "
+                        "gene scores correlate >= %s: %s; layer sizes %s.",
+                        refit_merge_min_r,
+                        merged,
+                        layer_sizes,
+                    )
             self.update_model_size(
                 max_n_factors=max(layer_sizes), layer_sizes=layer_sizes
             )
@@ -3098,12 +3686,23 @@ class scDEF(object):
                 refit_rescale_relevance=refit_rescale_relevance,
                 refit_relevance_max_ratio=refit_relevance_max_ratio,
             )
-        if is_refit:
-            if (
-                refit_rescale_w_by_layer_sizes
-                and init_w is not None
-                and len(init_w) > 0
-            ):
+        if (
+            is_refit
+            and refit_rescale_w_by_layer_sizes
+            and init_w is not None
+            and len(init_w) > 0
+        ):
+            if inserted_at is not None:
+                old_sizes_for_w = self._refit_old_layer_sizes_for_w(
+                    old_layer_sizes,
+                    list(layer_sizes[:inserted_at])
+                    + list(layer_sizes[inserted_at + 1 :]),
+                    list(init_w[:inserted_at]) + list(init_w[inserted_at + 1 :]),
+                    refit_old_keep,
+                    n_original,
+                )
+                old_sizes_for_w.insert(inserted_at, int(layer_sizes[inserted_at]))
+            else:
                 old_sizes_for_w = self._refit_old_layer_sizes_for_w(
                     old_layer_sizes,
                     layer_sizes,
@@ -3111,11 +3710,11 @@ class scDEF(object):
                     refit_old_keep,
                     n_original,
                 )
-                init_w = self._rescale_w_inits_for_layer_sizes(
-                    old_sizes_for_w,
-                    layer_sizes,
-                    init_w,
-                )
+            init_w = self._rescale_w_inits_for_layer_sizes(
+                old_sizes_for_w,
+                layer_sizes,
+                init_w,
+            )
         self.init_var_params(
             init_budgets=init_budgets,
             init_alpha=init_alpha,
@@ -3166,6 +3765,11 @@ class scDEF(object):
             stop_gene_budgets = False
             stop_cell_budgets = False
         main_learn_kwargs = dict(kwargs)
+        if is_refit:
+            # A refit ends without pruning the upper layers: the filter applied after it judges the layer-0 factors
+            # against every upper factor of this fit and then prunes the upper layers by its own rule. Pruning here
+            # first would make that filter judge layer-0 factors against a reduced hierarchy.
+            main_learn_kwargs.setdefault("filter", False)
         if int(root_epochs) > 0:
             # Defer factor filtering and adata annotation until after root refinement;
             # the frozen-root phase leaves root z unsettled for downstream summaries.
@@ -3192,6 +3796,8 @@ class scDEF(object):
         if root_epochs > 0:
             # Update with unfrozen root
             root_kwargs = dict(kwargs)
+            if is_refit:
+                root_kwargs.setdefault("filter", False)
             root_kwargs["n_epoch"] = root_epochs
             # Root-only refinement should always run with baseline entropy
             # temperature, independent of the main fit entropy adaptation.
@@ -3233,6 +3839,12 @@ class scDEF(object):
         self._has_fit = True
         self._fit_revision += 1
 
+    MAX_STEPS_PER_EPOCH = 90
+    """With ``batch_size="auto"`` (the default of training), the minibatch has 256 cells, or more for data
+    sets with more than 23,040 cells, such that an epoch has at most this many minibatches. With 256 cells per
+    minibatch, training on 40,000 cells or more can diverge (non-finite loss): the scale that the gene scales and the
+    weights share drifts with the number of noisy steps per epoch, until products of samples overflow."""
+
     LEARN_FIRST_FILTER = dict(
         brd_min=1.0, ard_min=0.0, n_eff_parents_max=10.1, filter_up=True
     )
@@ -3244,10 +3856,17 @@ class scDEF(object):
         n_eff_parents_max=1.5,
         filter_up=True,
         min_cells_upper=1,
-        brd_exceptional=4,
+        brd_exceptional="tree_median",
+        programme_cells_max=0.001,
     )
     """Arguments of the second filter of [`learn`][scdef.scDEF.learn], passed to
     [`filter_factors`][scdef.scDEF.filter_factors]."""
+
+    def auto_batch_size(self) -> int:
+        """The minibatch size that training uses by default (``batch_size="auto"``): 256 cells, or the
+        smallest size that keeps an epoch at [`MAX_STEPS_PER_EPOCH`][scdef.scDEF.MAX_STEPS_PER_EPOCH]
+        minibatches or fewer."""
+        return int(max(256, int(np.ceil(self.n_cells / self.MAX_STEPS_PER_EPOCH))))
 
     def learn(
         self,
@@ -3259,22 +3878,26 @@ class scDEF(object):
 
         These are the steps used for every data set in the scDEF paper (Methods, "Filtering factors"):
 
-        1. fit from the hierarchical initialisation;
+        1. fit from the hierarchical initialization, which needs a PCA in ``adata.obsm`` (``fit()``'s
+           ``pca_key``, ``"X_pca"`` by default); without one, the fit starts from the default initialization
+           and logs that it did, as [`fit`][scdef.scDEF.fit] does;
         2. filter: keep the layer-0 factors whose BRD is at least 1, removing only those with an average
            effective number of parents above 10.1 (the second fit re-learns the hierarchy), and the upper-layer
            factors that are no kept factor's strongest parent or hold fewer than 0.1% of the cells;
         3. fit again from the kept factors;
-        4. filter again: BRD at least 1 and an average effective number of parents of at most 1.5, or a BRD of
-           at least 4; upper-layer factors need at least one cell.
+        4. filter again, judging the layer-0 factors against every upper factor of the second fit: BRD at least
+           1 and an average effective number of parents of at most 1.5, or a BRD of at least the median BRD of the
+           factors that pass both, or the largest weight of fewer than 0.1% of the cells (a program); upper-layer
+           factors need at least one cell.
 
         Both filters are [`scd.tl.filter`][scdef.tl.filter], so the diagnostics and signatures are refreshed
         after each, with the model's ``batch_key``. Each step can also be run by hand, as the "Getting started"
         tutorial does.
 
-        The paper fits every data set from five random initialisations and keeps the model with the lowest
+        The paper fits every data set from five random initializations and keeps the model with the lowest
         [`final_loss`][scdef.scDEF.final_loss]::
 
-            models = [scd.scDEF(adata, counts_layer="counts", seed=s).learn() for s in range(5)]
+            models = [scd.scDEF(adata, counts_layer="counts", seed=s).learn() for s in [42, 1, 2, 3, 4]]
             model = min(models, key=lambda m: m.final_loss())
 
         Args:
@@ -3283,17 +3906,25 @@ class scDEF(object):
                 [`filter_factors`][scdef.scDEF.filter_factors].
             second_filter: arguments that replace those of the second filter
                 ([`LEARN_SECOND_FILTER`][scdef.scDEF.LEARN_SECOND_FILTER]).
-            **fit_kwargs: passed to both fits; ``hierarchical_init`` defaults to ``True``
-                (the second fit warm-starts from the first, so it receives ``None``,
-                which keeps the same initial concentration).
+            **fit_kwargs: passed to both fits; ``hierarchical_init`` defaults to ``None``, as in
+                [`fit`][scdef.scDEF.fit]: the hierarchical initialization when the PCA is there, and the
+                default initialization otherwise. Pass ``hierarchical_init=True`` to raise an error instead
+                when the PCA is missing. The second fit warm-starts from the first, so it receives ``None``,
+                which keeps the same initial concentration.
 
         Returns:
             The model itself, fitted and filtered.
         """
         from scdef.tools.factor import filter_factors as _filter
 
-        fit_kwargs.setdefault("hierarchical_init", True)
+        fit_kwargs.setdefault("hierarchical_init", None)
         self.fit(**fit_kwargs)
+        if getattr(self, "elbos", None) and not np.isfinite(self.final_loss()):
+            # A diverged fit cannot be filtered or refitted; stop here such that it is not taken for a fit.
+            self.logger.warning(
+                "learn(): the first fit diverged (non-finite loss); stopping before filtering."
+            )
+            return self
         _filter(
             self,
             batch_key=self.batch_key,
@@ -3313,7 +3944,7 @@ class scDEF(object):
     def final_loss(self, n_iter: int = 100) -> float:
         """The mean loss (negative ELBO) over the last ``n_iter`` iterations of the latest fit.
 
-        The criterion the paper uses to keep the best of several initialisations (see
+        The criterion the paper uses to keep the best of several initializations (see
         [`learn`][scdef.scDEF.learn]).
 
         Args:
@@ -3337,6 +3968,11 @@ class scDEF(object):
         Schedule:
         1) Full model pass with low alpha (=1)
         2) Full model pass with high alpha (pruning pressure)
+
+        Args:
+            n_epoch: number of epochs of each pass.
+            prune_alpha: alpha of the second pass; ``None`` uses the larger of 10 and five times the model's alpha.
+            **kwargs: passed to each training pass (as for [`fit`][scdef.scDEF.fit]).
         """
         if not hasattr(self, "elbos"):
             self.elbos = []
@@ -3370,7 +4006,11 @@ class scDEF(object):
             self.clear_runtime_cache(clear_jax_cache=False)
 
     def clear_runtime_cache(self, clear_jax_cache: bool = False) -> None:
-        """Clear runtime-only compiled caches to reduce notebook memory pressure."""
+        """Clear runtime-only compiled caches to reduce notebook memory pressure.
+
+        Args:
+            clear_jax_cache: also clear JAX's compilation caches (``jax.clear_caches()``).
+        """
         self._learn_jit_cache = None
         self._learn_step_cache = None
         if clear_jax_cache:
@@ -3393,6 +4033,7 @@ class scDEF(object):
             "within_group_pairwise_dissimilarity",
             "technical_hierarchy",
             "global_hierarchy",
+            "biological_hierarchy",
         ]:
             self.adata.uns.pop(key, None)
 
@@ -3455,13 +4096,12 @@ class scDEF(object):
     ):
         """Cached JIT-compiled *fused* update steps for `_learn`.
 
-        Previously only the gradient was jitted, so `optimizer.update`,
-        `optax.apply_updates` and the parameter clipping were dispatched from
-        Python one operation at a time and the device sat idle between them.
-        Fusing the whole step -- gradient, optimizer, apply, clip -- into a single
-        `jit` lets XLA schedule it as one program. The arithmetic, the update
-        order and the RNG stream are untouched, so results are unchanged up to
-        the reassociation XLA is already free to do inside the gradient.
+        The whole step (the gradient, `optimizer.update`, `optax.apply_updates`
+        and the parameter clipping) is compiled as a single `jit`, such that XLA
+        schedules it as one program and the device does not wait for Python
+        between operations. The arithmetic, the update order and the RNG stream
+        are those of the separate operations, so results differ at most by the
+        reassociation XLA may do inside the gradient.
 
         Cached on the instance because these closures capture values that `jit`
         cannot see change between calls: both learning rates (baked into the
@@ -3591,7 +4231,7 @@ class scDEF(object):
                 # snap each W slot back every step. Optimizer state is reset
                 # at the start of each `_learn` call, so this is contained.
                 # `freeze_w` is a Python bool, so this branch is resolved when
-                # the step is traced -- which is why it is part of the cache key.
+                # the step is traced, which is why it is part of the cache key.
                 global_params_new = list(global_params_new)
                 for i in range(w_param_start, w_param_end):
                     global_params_new[i] = global_params[i]
@@ -3684,11 +4324,12 @@ class scDEF(object):
         local_lr=1e-2,
         annealing=1.0,
         num_samples=100,
-        batch_size=256,
+        batch_size="auto",
         layerwise=False,
         min_epochs=50,
         tolerance=1e-5,
         patience=50,
+        stopping="consecutive",
         update_locals=True,
         update_globals=True,
         stop_cell_budgets=0,
@@ -3722,6 +4363,10 @@ class scDEF(object):
         if freeze_z_layers is None:
             freeze_z_layers = []
         freeze_z_layers = sorted({int(i) for i in freeze_z_layers})
+        if stopping not in ("consecutive", "window"):
+            raise ValueError(
+                f"stopping must be 'consecutive' or 'window', not {stopping!r}."
+            )
 
         if int(n_rounds) > 1:
             total_rounds = int(n_rounds)
@@ -3752,6 +4397,7 @@ class scDEF(object):
                     min_epochs=min_epochs,
                     tolerance=tolerance,
                     patience=patience,
+                    stopping=stopping,
                     update_locals=update_locals,
                     update_globals=update_globals,
                     stop_cell_budgets=stop_cell_budgets,
@@ -3777,6 +4423,8 @@ class scDEF(object):
                 )
             return
 
+        if isinstance(batch_size, str) and batch_size == "auto":
+            batch_size = self.auto_batch_size()
         if batch_size is None:
             batch_size = self.n_cells
 
@@ -3819,9 +4467,8 @@ class scDEF(object):
         # --- Initialize optimizers and the fused update steps ---
 
         # The whole per-minibatch step (gradient -> optimizer -> apply -> clip) is
-        # compiled as one jit'd function and cached on the instance. Previously
-        # only the gradient was jitted and the rest dispatched op-by-op from
-        # Python, which left the device idle between operations.
+        # compiled as one jit'd function and cached on the instance, such that
+        # the device does not wait for Python between operations.
         (
             local_optimizer,
             global_optimizer,
@@ -3953,6 +4600,14 @@ class scDEF(object):
                 entropy_annealing_trace.append(float(annealing_parameter))
                 entropy_annealing_trace_epochs.append(int(total_epochs))
 
+                if not np.isfinite(current_loss):
+                    stop_message = (
+                        f"Stopping learning: the loss became non-finite at epoch "
+                        f"{total_epochs}; the fit diverged."
+                    )
+                    self.logger.warning(stop_message)
+                    break
+
                 if bool(entropy_anneal) and (
                     int(total_epochs) % int(entropy_check_every) == 0
                 ):
@@ -4014,13 +4669,28 @@ class scDEF(object):
                     else:
                         early_stop_counter = 0
 
+                window_stop = False
+                if stopping == "window" and total_epochs >= min_epochs:
+                    window_stop, window_gain = window_converged(
+                        all_losses, patience, tolerance
+                    )
+
                 postfix = {"Loss": current_loss}
                 if bool(entropy_anneal):
                     postfix["anneal"] = float(annealing_parameter)
                 if total_epochs >= min_epochs:
                     postfix["Rel. impr."] = relative_improvement
+                    if stopping == "window":
+                        postfix["Window gain"] = window_gain
                 pbar.set_postfix(postfix)
-                if total_epochs >= min_epochs and early_stop_counter >= patience:
+                if stopping == "window":
+                    if window_stop:
+                        stop_message = (
+                            f"Converged at epoch {total_epochs} (gain over the last {int(patience)} epochs "
+                            f"{window_gain:.3g} < {int(patience) * float(tolerance):.3g})."
+                        )
+                        break
+                elif total_epochs >= min_epochs and early_stop_counter >= patience:
                     stop_message = f"Converged at epoch {total_epochs}."
                     break
 
@@ -4209,22 +4879,35 @@ class scDEF(object):
             )
         return np.array(sorted(forced), dtype=int)
 
+    def _decomposition_fixed_layers(self) -> List[int]:
+        """Layers a decomposed model holds fixed: its anchor and every layer above it.
+
+        Empty for a model that is not a decomposition (``decomposition_top_layer`` unset),
+        the same rule the upper-layer cell assignment uses.
+        """
+        top = getattr(self, "decomposition_top_layer", None)
+        if top is None:
+            return []
+        return list(range(int(top), self.n_layers))
+
     def filter_factors(
         self,
         brd_min: Optional[float] = 1.0,
         ard_min: Optional[float] = 0.001,
         clarity_min: Optional[float] = 0.5,
         n_eff_parents_max: float = 1.5,
-        brd_exceptional: Optional[float] = None,
+        brd_exceptional: Optional[Union[float, str]] = None,
         local_l0_scores: bool = False,
         batch_purity_max: Optional[float] = None,
         batch_purity_soft_max: Optional[float] = None,
+        programme_cells_max: Optional[float] = None,
         min_cells_upper: Optional[float] = 0.001,
         min_cells_lower: Optional[float] = 0.0,
         filter_up: Optional[bool] = True,
         annotate: Optional[bool] = True,
         upper_only: Optional[bool] = False,
         keep: Optional[Sequence[str]] = None,
+        fixed_layers: Optional[Sequence[int]] = None,
     ):
         """Filter irrelevant factors using BRD/ARD and hierarchy diagnostics.
 
@@ -4240,8 +4923,15 @@ class scDEF(object):
                 ``BRD >= brd_exceptional``. Ignored for local-L0 / clarity-only
                 filtering.
             brd_exceptional: if set, keep layer-0 factors with high BRD even when
-                lineage ``avg_n_eff_parents`` exceeds ``n_eff_parents_max``.
-                Default ``None`` (disabled).
+                lineage ``avg_n_eff_parents`` exceeds ``n_eff_parents_max``: a number, or
+                ``"tree_median"``, the median BRD of the layer-0 factors that fit the tree, which does not depend
+                on the scale of the BRD (the second filter of [`learn`][scdef.scDEF.learn]).
+                Default ``None`` (disabled). A distinct small population without close relatives can have a very
+                sparse factor without a clear parent.
+            programme_cells_max: if set, a layer-0 factor that is the largest part of fewer than this many cells
+                (a fraction of all cells if below 1, and at least 10 cells) is a gene program rather than a
+                population, and is kept without a clear parent, since a program may be shared across branches
+                (the second filter of [`learn`][scdef.scDEF.learn] uses 0.001). Default ``None`` (disabled).
             local_l0_scores: if True, filter by ``clarity_score_01 >= clarity_min``; if
                 False and ``avg_n_eff_parents`` exists, filter by ``n_eff_parents_max``.
             batch_purity_max: if set, keep layer-0 factors with hard-assignment
@@ -4249,7 +4939,11 @@ class scDEF(object):
                 ``factor_diagnostics(..., batch_key=...)``).
             batch_purity_soft_max: if set, keep factors with
                 ``batch_purity_soft <= batch_purity_soft_max``.
-            min_cells_upper: minimum cells attached to upper-layer factors (fraction if <1).
+            min_cells_upper: minimum number of cells of an upper-layer factor (a fraction of all
+                cells if below 1). A cell counts for the factor with its largest weight at that
+                layer, not for its factor in the tree assignment that ``annotate_adata`` and the
+                plots use; the two counts can differ widely when one factor's weights have a
+                larger overall scale. The layers in ``fixed_layers`` are never filtered.
             min_cells_lower: minimum cells attached to layer-0 factors (fraction if <1).
             filter_up: whether to prune upper layers via inter-layer attachments.
             annotate: whether to run ``annotate_adata`` after filtering.
@@ -4258,7 +4952,17 @@ class scDEF(object):
                 the BRD/ARD/hierarchy thresholds. Names are resolved like
                 ``set_technical_factors`` (current model names or ``factor_obs``
                 rows via ``original_factor_idx``).
+            fixed_layers: layer indices whose kept factors are left exactly as they
+                are. Defaults, in a model made by
+                [`decompose_batch_effects`][scdef.scDEF.decompose_batch_effects], to the
+                anchor layer and every layer above it, which the decomposition holds
+                fixed: filtering may not drop an anchor group, or the decomposed factors
+                would be read against groups the reference does not have. Pass ``[]`` to
+                filter every layer.
         """
+        if fixed_layers is None:
+            fixed_layers = self._decomposition_fixed_layers()
+        fixed_layers = {int(i) for i in fixed_layers}
         if min_cells_upper != 0:
             if min_cells_upper < 1.0:
                 min_cells_upper = max(min_cells_upper * self.adata.shape[0], 10)
@@ -4268,6 +4972,9 @@ class scDEF(object):
 
         new_factor_lists = []
         for i, layer_name in enumerate(self.layer_names):
+            if i in fixed_layers:
+                new_factor_lists.append(np.asarray(self.factor_lists[i], dtype=int))
+                continue
             if i == 0:
                 if upper_only:
                     keep_idx = np.arange(self.layer_sizes[i])
@@ -4282,6 +4989,7 @@ class scDEF(object):
                         batch_purity_max=batch_purity_max,
                         batch_purity_soft_max=batch_purity_soft_max,
                         min_cells=min_cells_lower,
+                        programme_cells_max=programme_cells_max,
                     )
                     if keep is not None:
                         forced = self._resolve_l0_force_keep_indices(keep)
@@ -4358,8 +5066,16 @@ class scDEF(object):
         for key in [k for k in list(uns.keys()) if str(k).endswith("_signatures")]:
             uns.pop(key, None)
             dropped.append(str(key))
-        # Hierarchies rendered from the previous factor set.
-        for key in ("biological_hierarchy", "technical_hierarchy"):
+        # Hierarchies rendered from the previous factor set, and the per-factor score
+        # and enrichment caches keyed by the previous names.
+        for key in (
+            "biological_hierarchy",
+            "technical_hierarchy",
+            "global_hierarchy",
+            "obs_scores",
+            "factor_enrichments",
+            "factor_predictive_check",
+        ):
             if uns.pop(key, None) is not None:
                 dropped.append(key)
         # factor_diagnostics' frozen upper-layer subset: clearing the cache keys
@@ -4377,22 +5093,23 @@ class scDEF(object):
 
     def _sync_factor_obs_with_filter(self):
         """Rebuild ``adata.uns['factor_obs']`` so it reflects the currently
-        kept factors, with rows renamed to match ``self.factor_names``.
+        kept factors.
 
         The rebuild is sourced from ``adata.uns['factor_obs_full']`` when
         available (the complete snapshot written by
-        ``scdef.tools.factor_diagnostics``), so that re-filtering with
+        ``scdef.tools.factor_diagnostics``), such that re-filtering with
         looser thresholds can restore rows for factors that had been
         previously dropped from the live view. Falls back to the current
         ``factor_obs`` if the full snapshot is not present.
 
-        Rows for filtered-out factors are omitted, kept rows are renamed
-        (index and ``child_factor`` column) to the current factor names, and
-        ``technical`` is reset to False. Name-valued columns that reference
-        other factors (e.g. ``best_parent``) retain their diagnostic-time
-        values and may become stale if upper-layer factors were filtered;
-        re-run ``scdef.tools.factor_diagnostics(model, recompute=True)`` to
-        refresh those.
+        Rows for filtered-out factors are omitted, kept rows keep their stable
+        ``<layer>_<original index>`` labels (index and ``child_factor`` column),
+        and ``technical`` is reset to False. ``best_parent`` also holds the
+        parent's stable label (its original index is in
+        ``best_parent_original_idx``), so a filter does not rename it; if the
+        parent itself was filtered out it has no row, and
+        ``scdef.tools.factor_diagnostics(model, recompute=True)`` recomputes
+        the parents among the factors kept.
         """
         if "factor_obs_full" in self.adata.uns:
             source = self.adata.uns["factor_obs_full"]
@@ -4471,8 +5188,8 @@ class scDEF(object):
         ``uns['<layer>_signatures']`` in scanpy's ``rank_genes_groups`` format.
 
         Above layer 0 the hard assignment follows the hierarchy by default
-        (``self.upper_assignment = "tree"``): a cell's cluster at layer ``l`` is the
-        parent, by largest ``W`` weight, of its cluster at layer ``l - 1``, so the
+        (``self.upper_assignment = "tree"``): the cluster of a cell at layer ``l`` is the
+        parent, by largest ``W`` weight, of the cluster of the cell at layer ``l - 1``, so the
         clusters agree with the tree ``make_graph`` draws. In a model made by
         ``decompose_batch_effects``, the anchor layer (``top_layer``, whose ``z`` is
         frozen as the corrected view) uses that frozen ``z`` instead, and the tree is

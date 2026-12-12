@@ -200,13 +200,19 @@ def _current_name_by_factor_obs_key(model: "scDEF") -> Dict[Tuple[str, int], str
     return out
 
 
-def _factor_obs_rows_to_current_names(model: "scDEF", rows: Sequence[str]) -> List[str]:
+def _factor_obs_rows_to_current_names(
+    model: "scDEF",
+    rows: Sequence[str],
+    factor_obs: Optional[pd.DataFrame] = None,
+) -> List[str]:
     """Translate ``factor_obs`` row names to current model factor names.
 
     Rows whose factor is no longer kept by the model (no current name) are
-    dropped.
+    dropped. ``factor_obs`` defaults to ``model.adata.uns['factor_obs']``; pass a
+    frame to translate rows of one that is not stored there.
     """
-    factor_obs = model.adata.uns.get("factor_obs")
+    if factor_obs is None:
+        factor_obs = model.adata.uns.get("factor_obs")
     if factor_obs is None or len(rows) == 0:
         return []
     has_meta = (
@@ -240,7 +246,7 @@ def get_technical_factors(model: "scDEF") -> List[str]:
     are no longer kept by the model are omitted.
 
     Args:
-        model: fitted scDEF model whose ``factor_obs`` carries the flags.
+        model: fitted scDEF model with the flags in ``factor_obs``.
 
     Returns:
         Current factor names flagged technical, or ``[]`` if none are flagged or
@@ -271,7 +277,7 @@ def get_batch_technical_factors(model: "scDEF") -> List[str]:
     representation and leaves the model itself untouched.
 
     Args:
-        model: fitted scDEF model whose ``factor_obs`` carries the flags.
+        model: fitted scDEF model with the flags in ``factor_obs``.
 
     Returns:
         Current layer-0 factor names flagged batch-technical, or ``[]`` if none
@@ -560,7 +566,7 @@ def get_stored_confident_signatures(
         return_combined_scores: also return the per-gene combined scores used to
             order each signature.
         return_signature_confidences: also return the per-factor weighted Jaccard
-            confidence — how stable the gene list is across posterior samples.
+            confidence, which measures how stable the gene list is across posterior samples.
 
     Returns:
         The signatures per factor, alone or followed by whichever of the optional
@@ -823,11 +829,11 @@ def marker_scores_from_usages(counts: Any, usages: np.ndarray) -> np.ndarray:
     """Marker scores of factors from any count matrix and per-cell factor usages.
 
     The cNMF "gene spectra scores" (Kotliar et al. 2019, eLife): the coefficients of an
-    ordinary least-squares regression, without intercept, of each gene's standardised
-    expression (counts per million per cell; each gene centred and scaled to unit variance
-    over cells) on the usages. A gene with a large score for a factor is expressed above its
+    ordinary least-squares regression, without intercept, of the standardized expression of
+    each gene (counts per million per cell, centered and scaled to unit variance
+    over cells) on the usages. A gene with a large score for a factor is expressed above
     average in the cells that use that factor, holding the other factors fixed, so the score
-    contrasts a factor with the others, where the gene loadings describe the programme alone.
+    contrasts a factor with the others, where the gene loadings describe the program alone.
 
     Args:
         counts: cells x genes counts (dense or scipy sparse).
@@ -872,8 +878,8 @@ def marker_scores(
     """Marker scores of the factors of one layer: genes that distinguish each factor's cells.
 
     ``marker_scores_from_usages`` on the model's counts and on the proportions of the cell
-    weights of the layer (each cell's weights divided by their sum). The gene loadings
-    (``get_signatures_dict``) describe each factor's programme; the marker scores rank the genes
+    weights of the layer (the weights of each cell divided by their sum). The gene loadings
+    (``get_signatures_dict``) describe each factor's program; the marker scores rank the genes
     by how much more they are expressed where the factor is used, against the other factors of
     the layer.
 
@@ -994,7 +1000,7 @@ def tree_assignment_name_indices(model: "scDEF", layer_idx: int) -> np.ndarray:
 
     Layer 0 is the posterior-mean ``z`` argmax, as in ``hard_assignment_name_indices``. Each upper
     layer is the
-    parent of the cell's assignment one layer below: the kept upper factor with the largest ``W``
+    parent of the assignment of the cell one layer below: the kept upper factor with the largest ``W``
     weight on that lower factor. A cell therefore stays in one branch of the tree at every layer,
     as ``make_graph`` draws it.
 
@@ -1109,8 +1115,7 @@ def _compute_l0_batch_split(
         a factor is. On the paired pbmcs2b data it saturates in the 0.79-0.99
         band across many factor pairs, including pairs that share no genes, and
         it ranks the genuine Cytotoxic-T per-batch split *below* unrelated
-        pairs. The verdict layer that used to be built on it has been removed
-        for exactly this reason; use [`batch_structure_report`][scdef.tl.batch_structure_report], which
+        pairs. Use [`batch_structure_report`][scdef.tl.batch_structure_report], which
         describes the same geometry without a verdict.
 
     Writes three layer-0 columns into ``factor_obs``: ``batch_split_corr``,
@@ -1368,7 +1373,7 @@ def factor_diagnostics(
             and ``gene_scale_affinity_batch``, that batch. High values say the
             factor is built from the genes the reference fit's per-batch term
             absorbed; they do **not** say the factor is technical (on a
-            condition-like batch key that programme is the biology of the
+            condition-like batch key that program is the biology of the
             experiment). See that function's docstring.
     """
     batch_key = _resolve_diagnostics_batch_key(model, batch_key)
@@ -1446,6 +1451,23 @@ def factor_diagnostics(
     # Re-key by the stable (child_layer, original_factor_idx) label so the frame
     # survives the renaming that filter_factors performs.
     per_factor = res["per_factor"]
+    if model.n_layers < 2:
+        # A model with one layer has no parents to score: each layer-0 factor gets one
+        # effective parent, so the hierarchy rules of the filter hold trivially and the
+        # BRD, ARD and cell rules decide.
+        l0_name = model.layer_names[0]
+        l0_idx = np.arange(model.layer_sizes[0], dtype=int)
+        per_factor = pd.DataFrame(
+            {
+                "child_layer": l0_name,
+                "original_factor_idx": l0_idx,
+                "n_eff_parents": 1.0,
+                "avg_n_eff_parents": 1.0,
+                "best_parent": "",
+                "best_parent_prob": 1.0,
+            },
+            index=pd.Index([factor_obs_row_label(l0_name, int(k)) for k in l0_idx]),
+        )
     if (
         "child_layer" in per_factor.columns
         and "original_factor_idx" in per_factor.columns
@@ -1460,6 +1482,17 @@ def factor_diagnostics(
         per_factor.index = pd.Index(stable_index, name=per_factor.index.name)
         if "child_factor" in per_factor.columns:
             per_factor["child_factor"] = stable_index
+        # best_parent came out of compute_hierarchy_scores as a name in the
+        # temporary contiguous naming above, which matches neither these row labels
+        # nor, after any filter, the model's names: give it the parent's stable
+        # label too (its original index is in best_parent_original_idx).
+        if {"parent_layer", "best_parent_original_idx"}.issubset(per_factor.columns):
+            per_factor["best_parent"] = [
+                factor_obs_row_label(str(layer), int(orig))
+                for layer, orig in zip(
+                    per_factor["parent_layer"], per_factor["best_parent_original_idx"]
+                )
+            ]
     model.adata.uns["factor_obs"] = per_factor
     model.adata.uns["factor_obs"]["ARD"] = np.array(
         [np.nan] * len(model.adata.uns["factor_obs"])
@@ -1661,15 +1694,20 @@ def factor_diagnostics(
 
     from scdef.tools.hierarchy import _annotate_sensible_top_factors
 
-    factor_obs = _annotate_sensible_top_factors(
-        model,
-        factor_obs,
-        n_eff_parents_max=sensible_top_n_eff_parents_max,
-        min_best_parent_prob=sensible_top_min_best_parent_prob,
-        min_clear_children=sensible_top_min_clear_children,
-        ignore_root=sensible_top_ignore_root,
-        use_filtered=sensible_top_use_filtered,
-    )
+    if model.n_layers < 2:
+        # one layer: every factor is its own top factor, with no parent hop to check
+        factor_obs = factor_obs.copy()
+        factor_obs["is_sensible_top_factor"] = True
+    else:
+        factor_obs = _annotate_sensible_top_factors(
+            model,
+            factor_obs,
+            n_eff_parents_max=sensible_top_n_eff_parents_max,
+            min_best_parent_prob=sensible_top_min_best_parent_prob,
+            min_clear_children=sensible_top_min_clear_children,
+            ignore_root=sensible_top_ignore_root,
+            use_filtered=sensible_top_use_filtered,
+        )
     model.adata.uns["factor_obs"] = factor_obs
     if "factor_diagnostics" not in model.adata.uns:
         model.adata.uns["factor_diagnostics"] = {}
@@ -1703,7 +1741,7 @@ def factor_diagnostics(
 
     # Cache a complete snapshot of factor_obs keyed by (child_layer,
     # original_factor_idx). This is the source of truth for filtering
-    # decisions (e.g. get_effective_factors / filter_factors), so that
+    # decisions (e.g. get_effective_factors / filter_factors), such that
     # re-filtering with looser thresholds still sees diagnostics for
     # factors previously dropped from the live factor_obs view.
     model.adata.uns["factor_obs_full"] = factor_obs.copy()
@@ -1780,7 +1818,7 @@ def get_obs_score_rankings(
         obs_key: column in ``model.adata.obs`` holding the annotation to score against.
         obs_values: one or more values of ``obs_key`` to rank factors for. A single
             string is treated as a one-element list.
-        mode: which association score to rank by — ``"fracs"`` (fraction of the
+        mode: which association score to rank by: ``"fracs"`` (fraction of the
             annotation's cells assigned to the factor), ``"f1"`` (F1 of the
             assignment), ``"weights"``, ``"prob"``, ``"soft_prec"``, or ``"score"``
             (mean factor score).
@@ -1924,10 +1962,10 @@ def get_obs_value_specific_factors(
         obs_values: values of ``obs_key`` to find specific factors for. A single
             string is treated as a one-element list; with one value there is no
             competitor, so specificity equals the raw score.
-        mode: association score to compute specificity from — see
-            [`get_obs_score_rankings`][scdef.tl.get_obs_score_rankings] for the options.
-        min_specificity: drop factors whose margin over the best competing value
-            falls below this. The default of 0.0 keeps any factor that leads.
+        mode: association score to compute specificity from (see
+            [`get_obs_score_rankings`][scdef.tl.get_obs_score_rankings] for the options).
+        min_specificity: drop factors with a margin over the best competing value
+            below this. The default of 0.0 keeps any factor that leads.
         top_n: keep at most this many factors per value, most specific first.
             Defaults to all that pass ``min_specificity``.
         recompute: force the underlying score matrix to be recomputed rather than
@@ -1936,7 +1974,7 @@ def get_obs_value_specific_factors(
             competing value, instead of just the factor names.
 
     Returns:
-        Factor names per ``obs_value``, or — when ``return_scores`` is True — a
+        Factor names per ``obs_value``, or, when ``return_scores`` is True, a
         DataFrame with the score, the margin, and which value came second.
     """
     if isinstance(obs_values, str):
@@ -2508,7 +2546,7 @@ def set_cell_entropies(
 
     Args:
         model: fitted scDEF model, with ``annotate_adata`` (or ``fit``) already run
-            so that ``adata.obsm['X_<layer>']`` exists.
+            such that ``adata.obsm['X_<layer>']`` exists.
         layers: layers to compute entropy for, as indices or names. Defaults to every
             layer.
         key_suffix: suffix of the entropy column written to ``adata.obs``; the full
@@ -2591,15 +2629,15 @@ def compute_within_group_pairwise_dissimilarity(
 
     Args:
         model: fitted scDEF model, with ``annotate_adata`` (or ``fit``) already run
-            so that ``adata.obsm['X_<layer>']`` exists.
+            such that ``adata.obsm['X_<layer>']`` exists.
         layer: layer whose factor memberships represent each cell, as an index or a
             name from ``model.layer_names``.
         obs_key: column in ``model.adata.obs`` defining the groups; distances are
             computed only between cells sharing a value.
-        metric: distance between two cells' membership vectors — ``"jsd"``
+        metric: distance between the membership vectors of two cells: ``"jsd"``
             (Jensen-Shannon, the default, appropriate for the normalized memberships),
-            ``"euclidean"``, or ``"cosine"``.
-        eps: floor applied when normalizing memberships, so that a cell with no
+            ``"euclidean"`` or ``"cosine"``.
+        eps: floor applied when normalizing memberships, such that a cell with no
             assigned factor does not divide by zero.
 
     Returns:
@@ -2916,18 +2954,51 @@ def get_factor_annotations(
     return out
 
 
+def _propagate_flag_upwards(
+    model: "scDEF", column: str, complete_hierarchy: Dict[str, Sequence[str]]
+) -> None:
+    """Flag a parent in ``factor_obs[column]`` when every one of its children is flagged.
+
+    ``complete_hierarchy`` speaks *current* model names while ``factor_obs`` is keyed
+    by stable original-index labels, so every name is resolved before use. Parents are
+    visited bottom-up (by layer) such that a newly flagged parent propagates to its own
+    parent in the same pass. A parent with no children, or with a child whose row
+    cannot be resolved, is never flagged.
+    """
+    layer_of_name: Dict[str, int] = {}
+    for layer_idx, names in enumerate(model.factor_names):
+        for name in names:
+            layer_of_name[str(name)] = layer_idx
+    factor_obs = model.adata.uns["factor_obs"]
+    for parent in sorted(
+        complete_hierarchy, key=lambda name: layer_of_name.get(str(name), 0)
+    ):
+        children = list(complete_hierarchy[parent])
+        if len(children) == 0:
+            continue
+        parent_rows, parent_unknown = _resolve_factor_obs_names(model, [parent])
+        if parent_unknown or not parent_rows or parent_rows[0] not in factor_obs.index:
+            continue
+        child_rows, child_unknown = _resolve_factor_obs_names(model, children)
+        if child_unknown or len(child_rows) != len(children):
+            continue
+        if all(bool(factor_obs.loc[row, column]) for row in child_rows):
+            factor_obs.loc[parent_rows[0], column] = True
+
+
 def set_technical_factors(
     model: "scDEF",
     factors: Optional[Sequence[str]] = None,
     brd_min: Optional[float] = 1.0,
-    ard_min: Optional[float] = 0.001,
+    ard_min: Optional[float] = 0.0,
     clarity_min: Optional[float] = 0.5,
     n_eff_parents_max: float = 1.5,
-    brd_exceptional: Optional[float] = None,
+    brd_exceptional: Optional[Union[float, str]] = "tree_median",
     local_l0_scores: bool = False,
     batch_purity_max: Optional[float] = None,
     batch_purity_soft_max: Optional[float] = None,
     min_cells_lower: Optional[float] = 0.0,
+    programme_cells_max: Optional[float] = 0.001,
 ) -> None:
     """Set the technical factors of the model.
 
@@ -2950,7 +3021,10 @@ def set_technical_factors(
             ``brd_exceptional`` is set, factors with ``BRD >= brd_exceptional`` are
             kept regardless.
         brd_exceptional: if set, high-BRD escape hatch when lineage effective parents
-            exceed ``n_eff_parents_max``. Default ``None`` (disabled).
+            exceed ``n_eff_parents_max``: a factor this sparse is not flagged. A number,
+            or ``"tree_median"`` (default), the median BRD of the factors that fit the
+            tree, as in the second filter of [`learn`][scdef.scDEF.learn]; ``None``
+            disables it.
         local_l0_scores: if True, biological factors are chosen using ``n_eff_parents``
             and ``n_eff_parents_max`` instead of lineage averages / ``clarity_min``.
         batch_purity_max: if set, layer-0 factors with hard ``batch_purity`` above
@@ -2961,6 +3035,11 @@ def set_technical_factors(
         min_cells_lower: minimum cell-count criterion for keeping biological
             layer-0 factors when ``factors`` is None. Same semantics as
             ``scDEF.filter_factors(..., min_cells_lower=...)``.
+        programme_cells_max: a factor that is the largest part of fewer than this
+            fraction of the cells (at least 10 cells) is not flagged for its effective
+            parents, as a program that cells of several branches use in part. Default
+            ``0.001``, as in the second filter of [`learn`][scdef.scDEF.learn]; ``None``
+            disables it.
 
     Notes:
         When ``factors`` is None, the candidate pool is restricted to the
@@ -2997,6 +3076,7 @@ def set_technical_factors(
                 n_eff_parents_max=n_eff_parents_max,
                 brd_exceptional=brd_exceptional,
                 local_l0_scores=local_l0_scores,
+                programme_cells_max=programme_cells_max,
                 batch_purity_max=batch_purity_max,
                 batch_purity_soft_max=batch_purity_soft_max,
                 min_cells=min_cells_lower,
@@ -3047,35 +3127,9 @@ def set_technical_factors(
     #
     # `get_hierarchy` speaks *current* model names while `factor_obs` is keyed by
     # the names in place when diagnostics ran, so every name is resolved before
-    # use. Parents are visited bottom-up (by layer) so that a newly technical
+    # use. Parents are visited bottom-up (by layer) such that a newly technical
     # parent propagates to its own parent in the same pass.
-    complete_hierarchy = get_hierarchy(model, simplified=False)
-    layer_of_name: Dict[str, int] = {}
-    for layer_idx, names in enumerate(model.factor_names):
-        for name in names:
-            layer_of_name[str(name)] = layer_idx
-
-    factor_obs = model.adata.uns["factor_obs"]
-    for parent in sorted(
-        complete_hierarchy, key=lambda name: layer_of_name.get(str(name), 0)
-    ):
-        children = list(complete_hierarchy[parent])
-        # A parent with no children carries no evidence of being technical.
-        if len(children) == 0:
-            continue
-        parent_rows, parent_unknown = _resolve_factor_obs_names(model, [parent])
-        if parent_unknown or not parent_rows:
-            continue
-        parent_row = parent_rows[0]
-        if parent_row not in factor_obs.index:
-            continue
-        child_rows, child_unknown = _resolve_factor_obs_names(model, children)
-        # Conservative: an unknown-status child must never sweep its parent into
-        # the technical set.
-        if child_unknown or len(child_rows) != len(children):
-            continue
-        if all(bool(factor_obs.loc[row, "technical"]) for row in child_rows):
-            factor_obs.loc[parent_row, "technical"] = True
+    _propagate_flag_upwards(model, "technical", get_hierarchy(model, simplified=False))
 
     model.annotate_adata()
 
@@ -3088,7 +3142,7 @@ def set_batch_technical_factors(
 
     Unlike [`set_technical_factors`][scdef.tl.set_technical_factors], this flag does **not** propagate up the
     tree and no factor is deleted. Batch-technical factors are layer-0 per-batch
-    views of a program that the parent layer already represents once, so that
+    views of a program that the parent layer already represents once, such that
     parent is the roll-up target and propagating the flag into it would throw
     away the very signal the roll-up depends on.
 
@@ -3218,13 +3272,13 @@ def factor_batch_correction(
     a program that the batch-corrected ``top_layer`` already represents once.
     This removes them from the layer-0 representation and writes the same
     correction as cell-level labels, so an embedding, a heatmap and a UMAP
-    colouring all describe one corrected view.
+    coloring all describe one corrected view.
 
     Flagged factors are grouped by their ``top_layer`` parent and handled by
     group size:
 
     - **Two or more flagged siblings** under one parent -- the per-batch halves
-      of a single program -- collapse into one merged column, labelled by
+      of a single program -- collapse into one merged column, labeled by
       joining the members with ``+`` in layer order (e.g. ``"L0_7+L0_14"``).
     - **A lone flagged factor** under a parent, with no flagged counterpart --
       a batch-skewed program with no opposite-batch half -- has nothing to merge
@@ -3244,10 +3298,8 @@ def factor_batch_correction(
 
     This addresses one shape of batch structure only: the one that appears as an
     *extra column per batch*. It does nothing about a factor that both batches
-    use and merely score differently in magnitude -- on pbmcs2b, correcting the
-    ``branch_split`` columns moves the median within-branch batch AUC only
-    0.970 -> 0.930, because what is left is not confined to a clean pair of
-    sibling columns.
+    use and merely score differently in magnitude, because what is left is not
+    confined to a clean pair of sibling columns.
 
     Args:
         model: scDEF model instance with cell scores annotated (``X_L0`` in
@@ -3432,7 +3484,7 @@ def _rollup_batch_factors(
     public API, because writing the labels without the matching score correction
     produces two views of the data that disagree.
 
-    Two columns are written. They are the **same partition** of cells, labelled
+    Two columns are written. They are the **same partition** of cells, labeled
     two ways:
 
     - ``f"{base_obs}_{key_added}"`` (default ``"L0_batch_corrected"``): flagged
@@ -3441,14 +3493,14 @@ def _rollup_batch_factors(
       parent's name -- matching [`factor_batch_correction`][scdef.tl.factor_batch_correction], which drops that
       factor's column outright. Every other cell keeps its ``base_obs`` label.
     - ``key_added`` (default ``"batch_corrected"``): every flagged cell is
-      labelled by its parent factor at ``top_layer`` instead; every other cell
+      labeled by its parent factor at ``top_layer`` instead; every other cell
       keeps its ``base_obs`` label.
 
     Args:
         model: scDEF model instance.
         flagged: current L0 factor names to roll up. Defaults to the factors
             marked ``batch_technical`` in ``factor_obs``.
-        key_added: name of the parent-labelled column; the sibling-labelled
+        key_added: name of the parent-labeled column; the sibling-labeled
             column is ``f"{base_obs}_{key_added}"``.
         base_obs: source hard-assignment column in ``adata.obs`` (default
             ``"L0"``, written by ``annotate_adata``).
@@ -3680,10 +3732,10 @@ def batch_structure_report(
 ) -> pd.DataFrame:
     """Describe *how* batch structure appears among the layer-0 factors.
 
-    Summarises the **shape** of that structure — how batch-skewed each L0 factor
+    Summarizes the **shape** of that structure — how batch-skewed each L0 factor
     is, whether it has an opposite-batch sibling under the same parent, whether
     it is confined to one branch or overlaid across several, and how separable
-    the batches are inside each branch — so that the analyst can decide what to
+    the batches are inside each branch — such that the analyst can decide what to
     filter, correct ([`factor_batch_correction`][scdef.tl.factor_batch_correction]) or keep.
 
     **Any fitted model with two layers works**, provided ``batch_key`` is a
@@ -3711,13 +3763,6 @@ def batch_structure_report(
     near-ceiling ``branch_auc``). Only the experimental design can settle that,
     which is why ``shape`` is a geometric label and never a cause.
 
-    This function supersedes the removed verdict-style "which factors look
-    technical" suggester, whose flag columns did not hold up: its split rule
-    fired on the IFN data's *biological* monocyte factors, and the
-    ``batch_split_corr`` it ranked on saturates at 0.79-0.99 across factor pairs
-    sharing no genes, placing the genuine pbmcs2b Cytotoxic-T split below
-    unrelated pairs. The same geometry is reported here, descriptively.
-
     No cell-type or other biological annotation is read. The inputs are
     ``model.pmeans``, ``model.factor_lists`` / ``factor_names``,
     ``adata.obs[batch_key]``, and — for the two optional gene-side columns — the
@@ -3726,7 +3771,7 @@ def batch_structure_report(
     **Cell side and gene side.** Every column below except the last two is
     *cell*-side: it asks which cells score on a factor and how they are spread
     over batches. ``gene_scale_affinity`` is *gene*-side: it asks whether the
-    factor's gene programme is the one the reference fit's per-batch
+    factor's gene program is the one the reference fit's per-batch
     ``gene_scale`` absorbed, and never looks at a cell. A factor can be perfectly
     mixed across batches and still be built from exactly those genes, or the
     reverse, so the two are worth reading together.
@@ -3739,10 +3784,9 @@ def batch_structure_report(
        depends entirely on what the batch key encodes. On Kang CTRL/STIM the
        top-scoring factor is the interferon-response factor — the biology the
        experiment is about, which must be kept. On pbmcs2b (two runs of one
-       donor) the top-scoring factor is a stress/ambient programme — an artefact
+       donor) the top-scoring factor is a stress/ambient program — an artifact
        to remove. Identical statistic, opposite verdicts; only the experimental
-       design settles it. This is the same trap that the removed
-       "which factors look technical" suggester fell into.
+       design settles it.
 
     Notation: ``kept0 = model.factor_lists[0]``, ``Z = pmeans['L0z'][:, kept0]``,
     ``W`` the connection weights from L0 up to the kept ``group_layer`` factors,
@@ -3754,10 +3798,10 @@ def batch_structure_report(
 
     - ``n_cells``: ``|S_k|``. Sums to ``n_obs`` over the frame. This is the only
       column that counts cells with a missing ``batch_key`` value; every
-      batch-derived column below is computed on the labelled cells alone.
+      batch-derived column below is computed on the labeled cells alone.
     - ``dom_batch``: modal batch of ``S_k`` (empty string if the factor has no
       cells with a batch label).
-    - ``frac_dom_batch``: fraction of the *batch-labelled* cells of ``S_k`` that
+    - ``frac_dom_batch``: fraction of the *batch-labeled* cells of ``S_k`` that
       lie in ``dom_batch``. Hard purity, with a floor at the largest batch prior
       and a ceiling of 1.
     - ``batch_purity_soft``: ``max_b mass_b / sum_b mass_b`` where
@@ -3781,7 +3825,7 @@ def batch_structure_report(
       on ``log1p(Z)``, standardized in-fold) for predicting batch from the L0
       scores of the cells in ``parent``'s branch. A **branch-level** quantity: it
       is identical for all children of a parent and cannot separate siblings.
-      ``NaN`` when the branch has fewer than ``min_group_cells`` labelled cells,
+      ``NaN`` when the branch has fewer than ``min_group_cells`` labeled cells,
       fewer than two batches, or a batch with fewer than 15 cells.
     - ``shape``: descriptive bucket, **geometry only, never cause**:
 
@@ -3837,7 +3881,7 @@ def batch_structure_report(
             the layer usually frozen by the decomposition). Above ``1`` the
             per-layer ``W`` slices are chained, as in
             [`factor_batch_correction`][scdef.tl.factor_batch_correction].
-        min_group_cells: minimum labelled cells in a branch before its
+        min_group_cells: minimum labeled cells in a branch before its
             ``batch_auc`` is estimated; smaller branches report ``NaN``.
         random_seed: seed for the cross-validation splits.
         reference: where the per-batch ``gene_scale`` contrast for the two
@@ -4069,7 +4113,7 @@ def batch_structure_report(
     result = pd.DataFrame(records, index=pd.Index(names, name=l0_name))[columns]
 
     # --- gene-side evidence, when the reference profile is available ---
-    # Everything above is cell-side. This asks whether a factor's gene programme
+    # Everything above is cell-side. This asks whether a factor's gene program
     # is the one the reference fit's per-batch `gene_scale` absorbed. It is
     # optional: a model decomposed before that profile was recorded, or a model
     # that never had a per-batch gene side, simply gets no such columns.
@@ -4196,9 +4240,17 @@ def drop_technical(model: "scDEF") -> None:
 
     if "technical" in model.adata.uns["factor_obs"].columns:
         technical_names = set(get_technical_factors(model))
+        # A decomposition holds its anchor and the layers above it fixed: technical flags
+        # propagated up to them are not a reason to remove them.
+        fixed_layers = set(model._decomposition_fixed_layers())
         if len(technical_names) > 0:
             new_factor_lists = []
             for layer_idx in range(model.n_layers):
+                if layer_idx in fixed_layers:
+                    new_factor_lists.append(
+                        np.asarray(model.factor_lists[layer_idx], dtype=int)
+                    )
+                    continue
                 keep = [
                     int(model.factor_lists[layer_idx][slot])
                     for slot, name in enumerate(model.factor_names[layer_idx])
@@ -4218,13 +4270,241 @@ def drop_technical(model: "scDEF") -> None:
                 layer_cpal=model.layer_cpal, lightness_mult=model.lightness_mult
             )
             # Unlike `set_technical_factors`, which only flips flags, this
-            # reassigns `factor_lists`. The upper-layer confident signatures are
-            # drawn through the hierarchy, which reads `factor_lists`, so they
-            # describe a hierarchy that no longer exists and must be rebuilt.
-            model.adata.uns.pop("confident_signatures", None)
-            model.adata.uns.pop("biological_hierarchy", None)
-            model.adata.uns.pop("technical_hierarchy", None)
+            # reassigns `factor_lists`, so every cache keyed by factor name (the
+            # confident signatures, the hierarchies, the frozen upper-layer subset of
+            # factor_diagnostics, score and enrichment caches) describes a factor set
+            # that no longer exists and is dropped, as filter_factors does.
+            model._invalidate_name_keyed_caches()
 
+    model.annotate_adata()
+
+
+def _lognormal_draw(rng: np.random.Generator, mu: Any, log_sigma: Any) -> np.ndarray:
+    """One draw of a log-normal variational factor with location ``mu`` and log scale ``log_sigma``."""
+    mu = np.asarray(mu, dtype=np.float64)
+    sigma = np.exp(np.asarray(log_sigma, dtype=np.float64))
+    return np.exp(mu + sigma * rng.standard_normal(mu.shape))
+
+
+def _cell_gene_theta(model: "scDEF", genes: np.ndarray) -> Optional[np.ndarray]:
+    """The inverse dispersion of the negative binomial of each cell and gene in ``genes`` (cells by genes), or None
+    under the Poisson."""
+    theta = model.nb_theta_values()
+    if theta is None:
+        return None
+    onehot = np.asarray(model._nb_theta_onehot(), dtype=np.float64)
+    if onehot.ndim == 1:
+        onehot = onehot[:, None]
+    theta = np.asarray(theta, dtype=np.float64)
+    if theta.ndim == 2:
+        return onehot @ theta[:, genes]
+    return np.repeat((onehot @ theta)[:, None], len(genes), axis=1)
+
+
+def factor_predictive_check(
+    model: "scDEF",
+    n_replicates: int = 30,
+    top_genes: int = 10,
+    min_ratio: float = 0.75,
+    min_predicted: float = 0.1,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """Posterior predictive check of each layer-0 factor: whether the cells that use the factor detect its top genes
+    together as often as the model predicts.
+
+    For each kept layer-0 factor, the detection excess is the number of its ``top_genes`` top genes (the ranking of
+    the model) detected in a cell, averaged over cells with the weight of the factor in each cell (its fraction of the
+    layer-0 weights of the cell, from the posterior means, normalized to sum to one over cells), minus the mean of
+    the same number over all cells. The observed excess is computed on the counts. The predicted excess is its
+    expectation under the model: for each of ``n_replicates`` draws of the cell weights, gene weights and cell and
+    gene scales from the variational posterior (every layer-0 factor as trained), the probability that each gene is
+    detected in each cell under the likelihood of the model (Poisson, or negative binomial with its inverse
+    dispersion), averaged over the draws.
+
+    The ratio of the observed to the predicted excess is the fraction of the predicted co-detection that the data
+    show. It is near one for a factor whose cells express its top genes together, and well below one for a factor
+    whose cells each detect a different few of its genes, as for a factor fitted to sporadic large counts of lowly
+    expressed genes, which the model can explain with small weights but the data do not support as a program. A
+    factor passes if its ratio is at least ``min_ratio``. A factor whose predicted excess is below
+    ``min_predicted`` genes predicts no co-detection that the check can assess, and passes.
+
+    The check reads the counts the model was trained on (``model.X``) and changes nothing in the model. Factors that
+    fail can be removed with [`drop_factors`][scdef.tl.drop_factors]. The ratios are lower in data sets whose counts
+    are detected less often than the model predicts overall, so read them against the ratios of the factors with known
+    markers of the same data set.
+
+    Args:
+        model: fitted scDEF model instance
+        n_replicates: number of draws from the variational posterior
+        top_genes: number of top genes of each factor
+        min_ratio: a factor passes if its observed excess is at least this fraction of the predicted one
+        min_predicted: factors with a smaller predicted excess (in genes) are not assessed
+        seed: seed of the draws
+
+    Returns:
+        a table indexed by layer-0 factor name with the number of cells assigned to the factor (``n_cells``), its top
+        genes, the observed and predicted detection excess, their ratio, whether the factor was assessed, and whether
+        it passes; also stored in ``model.adata.uns["factor_predictive_check"]``.
+    """
+    rng = np.random.default_rng(seed)
+    l0 = model.layer_names[0]
+    n0 = int(model.layer_sizes[0])
+    kept = np.asarray(model.factor_lists[0], dtype=int)
+    names = [str(f) for f in model.factor_names[0]]
+    X = np.asarray(model.X, dtype=np.float64)
+    if X.shape[0] != model.adata.n_obs:
+        raise ValueError("The counts of the model do not match its cells.")
+
+    z_mean = np.asarray(model.pmeans[f"{l0}z"], dtype=np.float64)[:, kept]
+    fraction = z_mean / np.maximum(z_mean.sum(1, keepdims=True), 1e-300)
+    weights = fraction / np.maximum(fraction.sum(0, keepdims=True), 1e-300)
+
+    signatures = model.get_signatures_dict(top_genes=top_genes)
+    gene_index = {str(g): i for i, g in enumerate(model.adata.var_names)}
+    tops = [
+        np.array(
+            [gene_index[str(g)] for g in list(signatures[f])[:top_genes]], dtype=int
+        )
+        for f in names
+    ]
+    genes = np.unique(np.concatenate(tops)) if len(tops) else np.array([], dtype=int)
+    local = {g: i for i, g in enumerate(genes)}
+    tops_local = [np.array([local[g] for g in t], dtype=int) for t in tops]
+
+    def excess(detected):
+        """Detection excess of every factor from cells by genes (columns ``genes``) of detections or probabilities."""
+        out = np.empty(len(names))
+        for j, t in enumerate(tops_local):
+            k = detected[:, t].sum(1)
+            out[j] = weights[:, j] @ k - k.mean()
+        return out
+
+    observed = excess((X[:, genes] > 0).astype(np.float64))
+
+    z_params = model.local_params[1]
+    cell_params = model.local_params[0]
+    gene_params = model.global_params[0]
+    w_params = model.global_params[2]
+    onehot = np.asarray(model._gene_scale_onehot(), dtype=np.float64)
+    if onehot.ndim == 1:
+        onehot = onehot[:, None]
+    theta = (
+        _cell_gene_theta(model, genes)
+        if getattr(model, "likelihood", "poisson") == "negative_binomial"
+        else None
+    )
+    predicted = np.zeros(len(names))
+    for _ in range(int(n_replicates)):
+        z0 = _lognormal_draw(
+            rng, np.asarray(z_params[0])[:, :n0], np.asarray(z_params[1])[:, :n0]
+        )
+        w0 = _lognormal_draw(
+            rng, np.asarray(w_params[0])[:, genes], np.asarray(w_params[1])[:, genes]
+        )
+        cs = _lognormal_draw(rng, cell_params[0], cell_params[1]).reshape(-1, 1)
+        gs = _lognormal_draw(
+            rng,
+            np.asarray(gene_params[0])[:, genes],
+            np.asarray(gene_params[1])[:, genes],
+        )
+        mu = (z0 @ w0) * cs * (onehot @ gs)
+        if theta is None:
+            p_detect = -np.expm1(-mu)
+        else:
+            p_detect = -np.expm1(-theta * np.log1p(mu / theta))
+        predicted += excess(p_detect)
+    predicted /= max(int(n_replicates), 1)
+
+    assessed = predicted >= min_predicted
+    ratio = np.where(assessed, observed / np.where(assessed, predicted, 1.0), np.nan)
+    assignments = model.adata.obs[l0].astype(str) if l0 in model.adata.obs else None
+    table = pd.DataFrame(
+        {
+            "n_cells": [
+                int((assignments == f).sum()) if assignments is not None else 0
+                for f in names
+            ],
+            "top_genes": [
+                " ".join(map(str, list(signatures[f])[:top_genes])) for f in names
+            ],
+            "observed": observed,
+            "predicted": predicted,
+            "ratio": ratio,
+            "assessed": assessed,
+            "passes": ~assessed | (ratio >= min_ratio),
+        },
+        index=pd.Index(names, name="factor"),
+    )
+    model.adata.uns["factor_predictive_check"] = table
+    if hasattr(model, "logger"):
+        failing = list(table.index[~table["passes"]])
+        model.logger.info(
+            "Predictive check of %d layer-0 factors: %d below a ratio of %g%s.",
+            len(names),
+            len(failing),
+            min_ratio,
+            (": " + ", ".join(failing)) if failing else "",
+        )
+    return table
+
+
+def drop_factors(
+    model: "scDEF", factors: Sequence[str], prune_upper: bool = True
+) -> None:
+    """Remove layer-0 factors from the model and, by default, the upper-layer factors left without children.
+
+    The factors are removed from ``factor_lists`` as by the filters of [`learn`][scdef.scDEF.learn], without
+    training again: each cell is then assigned to the kept layer-0 factor with its largest weight, and each kept
+    factor keeps its parent (the factor of the layer above it gives the most weight to). With ``prune_upper``, an
+    upper-layer factor that is the parent of no kept factor of the layer below is removed too. The factors are
+    renamed afterwards, as after any filter. In a model made by
+    [`decompose_batch_effects`][scdef.scDEF.decompose_batch_effects], the anchor layer and the layers above it are
+    left as they are.
+
+    Args:
+        model: fitted scDEF model instance
+        factors: names of the layer-0 factors to remove, for example the factors that fail
+            [`factor_predictive_check`][scdef.tl.factor_predictive_check]
+        prune_upper: whether to remove the upper-layer factors left without children
+    """
+    names = [str(f) for f in model.factor_names[0]]
+    drop = {str(f) for f in factors}
+    unknown = sorted(drop - set(names))
+    if unknown:
+        raise ValueError("Unknown layer-0 factor name(s): " + ", ".join(unknown))
+    fixed = set(model._decomposition_fixed_layers())
+    if 0 in fixed and drop:
+        raise ValueError(
+            "Layer 0 is held fixed by the decomposition; its factors cannot be removed."
+        )
+    keep0 = np.array(
+        [
+            int(model.factor_lists[0][slot])
+            for slot, name in enumerate(names)
+            if name not in drop
+        ],
+        dtype=int,
+    )
+    if keep0.size == 0:
+        raise ValueError("Cannot remove every layer-0 factor.")
+    new_lists = [keep0]
+    for i in range(1, model.n_layers):
+        current = np.asarray(model.factor_lists[i], dtype=int)
+        if i in fixed or not prune_upper or current.size == 0:
+            new_lists.append(current)
+            continue
+        w = np.asarray(model.pmeans[f"{model.layer_names[i]}W"])
+        parents = current[np.argmax(w[np.ix_(current, new_lists[i - 1])], axis=0)]
+        new_lists.append(current[np.isin(current, parents)])
+
+    model.factor_lists = new_lists
+    model.set_factor_names()
+    if "factor_obs" in model.adata.uns:
+        model._sync_factor_obs_with_filter()
+    model._invalidate_name_keyed_caches()
+    model.make_layercolors(
+        layer_cpal=model.layer_cpal, lightness_mult=model.lightness_mult
+    )
     model.annotate_adata()
 
 
@@ -4294,16 +4574,7 @@ def set_global_factors(
         if can_build:
             complete_hierarchy = get_hierarchy(model, simplified=False)
 
-    for factor, children in complete_hierarchy.items():
-        if len(children) == 0:
-            continue
-        if all(
-            bool(model.adata.uns["factor_obs"].loc[child, "global"])
-            for child in children
-            if child in model.adata.uns["factor_obs"].index
-        ):
-            if factor in model.adata.uns["factor_obs"].index:
-                model.adata.uns["factor_obs"].loc[factor, "global"] = True
+    _propagate_flag_upwards(model, "global", complete_hierarchy)
 
 
 def __build_consensus_signature(var_names, gene_scores_array, sizes_array):
@@ -4447,7 +4718,7 @@ def get_global_signature(
 
 
 def get_biological_signature(model: "scDEF", top_genes: int = 10) -> List[str]:
-    """Gene signature of the top-layer factor — the programme every cell shares.
+    """Gene signature of the top-layer factor, the program shared by every cell.
 
     Looks up the cached confident signature of ``f"{top_layer_name}_0"``. Unlike
     [`get_technical_signature`][scdef.tl.get_technical_signature] and
@@ -4509,8 +4780,8 @@ def gsea(
     for all layers and stores per-layer results in ``adata.uns['factor_enrichments']``.
 
     Args:
-        model: fitted scDEF model with cached confident signatures — run
-            [`set_confident_signatures`][scdef.tl.set_confident_signatures] first.
+        model: fitted scDEF model with cached confident signatures (run
+            [`set_confident_signatures`][scdef.tl.set_confident_signatures] first).
         libs: Enrichr library names to fetch and test against. Fetching these
             requires network access; pass an empty sequence to run fully offline
             against ``custom_gene_sets`` alone.

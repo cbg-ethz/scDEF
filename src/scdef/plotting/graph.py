@@ -79,7 +79,7 @@ def _get_gene_scores(model, gene_score, drop_factors, scale="factor"):
     the largest score in that factor (min-max over the genes of the factor).
     ``scale="layer"``: the score of the gene in each factor relative to its largest
     score among the factors of the same layer, so the factors that use the gene most
-    are brightest whether or not the gene leads their programme.
+    are brightest whether or not the gene leads their program.
     """
     if gene_score is None:
         return {}
@@ -226,6 +226,24 @@ def _edge_color_with_path(
     if path_edge_set and path_color and (parent, child) in path_edge_set:
         return path_color
     return base_color
+
+
+def _faded_edge_color(color: Optional[str], width: float) -> Optional[str]:
+    """``color`` with opacity ``min(1, width)``, as Graphviz ``#RRGGBBAA``.
+
+    PDF viewers and printers draw a line thinner than a device pixel one pixel wide,
+    so an edge of 0.01 pt would otherwise look like one of 0.5 pt. With the opacity equal
+    to the width in points below 1 pt, the ink of a thin edge follows its width.
+    A color that matplotlib cannot read is returned unchanged.
+    """
+    alpha = float(np.clip(width, 0.0, 1.0))
+    if alpha >= 1.0:
+        return color
+    try:
+        rgb = matplotlib.colors.to_hex(color if color is not None else "black")
+    except ValueError:
+        return color
+    return f"{rgb}{int(round(255 * alpha)):02x}"
 
 
 def _compute_layer_factor_orders(model, show_all):
@@ -570,8 +588,8 @@ def _format_signature_gene_label(
     gene: str, fontsize: float, marker_genes: Optional[Set[str]]
 ) -> str:
     if marker_genes and gene in marker_genes:
-        return f'<FONT POINT-SIZE="{fontsize}"><B>{gene}</B></FONT>'
-    return f'<FONT POINT-SIZE="{fontsize}">{gene}</FONT>'
+        return f'<FONT POINT-SIZE="{fontsize}"><B><I>{gene}</I></B></FONT>'
+    return f'<FONT POINT-SIZE="{fontsize}"><I>{gene}</I></FONT>'
 
 
 def _add_signature_to_label(
@@ -620,7 +638,7 @@ def _add_signature_to_label(
                 else float("nan")
             )
             if show_confidences and np.isfinite(conf):
-                label += f"<br/><br/>({float(conf):.3f})"
+                label += f"<br/><br/>stability {float(conf):.2f}"
     else:
         label += print_signature(idx)
         conf = (
@@ -629,7 +647,7 @@ def _add_signature_to_label(
             else float("nan")
         )
         if show_confidences and np.isfinite(conf):
-            label += f"<br/><br/>({float(conf):.3f})"
+            label += f"<br/><br/>stability {float(conf):.2f}"
 
     return label
 
@@ -829,8 +847,15 @@ def _add_edges_from_hierarchy(
     path_edge_set: Optional[Set[Tuple[str, str]]] = None,
     path_color: Optional[str] = None,
     visible_factor_names: Optional[Set[str]] = None,
+    min_edge_width: float = 0.5,
 ):
-    """Add edges from hierarchy."""
+    """Add the edges from a factor to its children in ``hierarchy``.
+
+    Each edge is drawn with a width of four times the child's fraction of its weight to the
+    layer of ``factor_name`` that goes to ``factor_name``, which is how clearly the child
+    belongs to this parent, and never thinner than ``min_edge_width``, such that every edge
+    of the tree is visible.
+    """
     if factor_name not in hierarchy:
         return
 
@@ -841,23 +866,28 @@ def _add_edges_from_hierarchy(
         ]
     if len(lower_factor_names) == 0:
         return
-    mat = np.array(
-        [
-            model.compute_weight(factor_name, lower_factor_name)
-            for lower_factor_name in lower_factor_names
-        ]
+    parent_layer = _layer_index_for_factor(model, factor_name, show_all=False)
+    candidate_parents = (
+        [str(n) for n in model.factor_names[parent_layer]]
+        if parent_layer is not None
+        else [factor_name]
     )
-    normalized_factor_weights = mat / np.sum(mat)
 
-    for lower_factor_idx, lower_factor_name in enumerate(lower_factor_names):
-        normalized_weight = normalized_factor_weights[lower_factor_idx]
+    for lower_factor_name in lower_factor_names:
+        w = float(model.compute_weight(factor_name, lower_factor_name))
+        total = float(
+            np.sum(
+                [model.compute_weight(p, lower_factor_name) for p in candidate_parents]
+            )
+        )
+        share = w / total if total > 0 else 0.0
         ec = _edge_color_with_path(
             color, factor_name, lower_factor_name, path_edge_set, path_color
         )
         g.edge(
             factor_name,
             lower_factor_name,
-            penwidth=str(4 * normalized_weight),
+            penwidth=str(max(float(min_edge_width), 4 * share)),
             color=ec,
         )
 
@@ -895,8 +925,12 @@ def _add_edges_from_weights(
     show_all,
     path_edge_set: Optional[Set[Tuple[str, str]]] = None,
     path_color: Optional[str] = None,
+    dropped: Optional[Set[str]] = None,
+    edge_opacity: bool = False,
 ):
-    """Add edges from weight matrices."""
+    """Add edges from weight matrices: width 4 x the weight divided by the parent's total
+    weight, so the edges of a parent add up to 4 pt. With ``edge_opacity``, an edge thinner
+    than 1 pt is drawn with opacity equal to its width (``_faded_edge_color``)."""
     if show_all:
         mat = model.pmeans[f"{model.layer_names[layer_idx]}W"]
     else:
@@ -913,6 +947,8 @@ def _add_edges_from_weights(
             )
         else:
             lower_factor_name = model.factor_names[layer_idx - 1][lower_factor_idx]
+        if dropped and lower_factor_name in dropped:
+            continue
 
         normalized_weight = normalized_factor_weights[factor_idx, lower_factor_idx]
 
@@ -924,6 +960,11 @@ def _add_edges_from_weights(
         ec = _edge_color_with_path(
             color, factor_name, lower_factor_name, path_edge_set, path_color
         )
+        on_path = (
+            bool(path_edge_set) and (factor_name, lower_factor_name) in path_edge_set
+        )
+        if edge_opacity and not on_path:
+            ec = _faded_edge_color(ec, 4 * normalized_weight)
         g.edge(
             factor_name,
             lower_factor_name,
@@ -970,6 +1011,10 @@ def make_graph(
     r_decay: Optional[float] = 0.8,
     root_shape: Optional[str] = None,
     bottom_layer: int = 0,
+    fontname: str = "DejaVu Sans",
+    edge_color: Optional[str] = None,
+    min_edge_width: float = 0.5,
+    edge_opacity: bool = True,
     **fontsize_kwargs: Any,
 ) -> Graph:
     """Make Graphviz-formatted scDEF graph.
@@ -981,7 +1026,8 @@ def make_graph(
         factor_annotations: factor annotations to include in the node labels
         top_factor: only include factors below this factor
         show_signatures: whether to show the ranked gene signatures in the node labels
-        drop_factors: list of factors to drop from the graph
+        drop_factors: factors to leave out of the graph, with their edges (and out of the
+            gene scores of ``gene_score``)
         root_signature: root signature to display
         root_ranking: root ranking to display
         enrichments: enrichment results dataframe to include in node labels
@@ -992,7 +1038,8 @@ def make_graph(
         wedged: key from model.adata.obs to use to wedge the nodes with
         assignments: whether to use the assignments of cells to factors to wedge the nodes, rather than the scores
         color_edges: whether to color the graph edges according to the upper factors
-        show_confidences: whether to show precomputed signature Jaccard confidence
+        show_confidences: whether to show each signature's posterior stability (its weighted Jaccard confidence,
+            printed as "stability 0.87") under its genes; precomputed
             (from ``scd.tl.set_confident_signatures``) for each factor
         n_cells_label: whether to show the number of cells that attach to the factor
         n_cells: whether to scale the node sizes by the number of cells that attach to the factor
@@ -1002,11 +1049,11 @@ def make_graph(
         show_label: whether to show labels on nodes
         gene_score: color the nodes by the score they attribute to a gene. Overrides filled and wedged
         gene_cmap: colormap to use for gene_score
-        gene_score_scale: ``"factor"`` (default) colours each node by the score of the gene
+        gene_score_scale: ``"factor"`` (default) colors each node by the score of the gene
             relative to the gene with the largest score in that factor, so a gene lights up
-            the factors whose programme it leads. ``"layer"`` colours it relative to the
+            the factors whose program it leads. ``"layer"`` colors it relative to the
             largest score of the gene among the factors of the same layer, so the factors
-            that use the gene most are brightest, whatever its rank within them.
+            that use the gene most are brightest, independently of its rank within them.
         path: ordered factor names along a path, or a dict with key ``"nodes"``
             (e.g. differentiation or transition path ``nodes``). Names outside the
             hierarchy view are dropped when ``hierarchy`` is set. Edge highlights
@@ -1034,6 +1081,16 @@ def make_graph(
             ``"box"``, ``"hexagon"``). When ``None`` the default ellipse is used.
         bottom_layer: lowest layer index to include (default ``0``). Set to ``1``
             to omit the finest layer (L0) when it has too many factors.
+        fontname: typeface of all labels (Graphviz falls back to Times when none is given).
+        edge_color: color of the edges when ``color_edges=False`` (default black); a light
+            color such as ``"#b0b0b0"`` lets a highlighted ``path`` stand out.
+        min_edge_width: smallest edge width, such that every edge of a ``hierarchy`` is drawn
+            however small its weight.
+        edge_opacity: in the graph of all weights (no ``hierarchy``), where each edge is
+            4 pt times the weight divided by the parent's total weight, draw an edge thinner
+            than 1 pt with opacity equal to its width in points. Viewers draw lines thinner
+            than a pixel one pixel wide, so without it the many near-zero weights look like
+            visible edges. Edges on ``path`` keep full opacity.
         **fontsize_kwargs: keyword arguments to adjust the fontsizes according to the gene scores
 
     Returns:
@@ -1102,6 +1159,8 @@ def make_graph(
                 visible_factor_names.add(f"{model.layer_names[layer_idx]}{int(i)}")
         else:
             visible_factor_names.update(model.factor_names[layer_idx])
+    dropped_factor_names = {str(f) for f in (drop_factors or [])}
+    visible_factor_names -= dropped_factor_names
     if enrichments is not None:
         show_enrichments = True
     enrichments_df = enrichments
@@ -1122,6 +1181,8 @@ def make_graph(
     # Initialize graph
     g = Graph()
     g.engine = "neato" if shell else "dot"
+    for kind in ("graph", "node", "edge"):
+        g.attr(kind, fontname=fontname)
     ordering = "out"
     angle_dict = {}
     technical_factors = set()
@@ -1183,8 +1244,10 @@ def make_graph(
             else:
                 factor_name = f"{model.factor_names[layer_idx][int(factor_idx)]}"
 
-            # Skip if not in hierarchy
+            # Skip if not in hierarchy, or dropped
             if hierarchy is not None and factor_name not in hierarchy_nodes:
+                continue
+            if factor_name in dropped_factor_names:
                 continue
 
             assignment_factor_name = (
@@ -1382,7 +1445,7 @@ def make_graph(
             # Add edges
             edge_default = edge_color_for_children
             if not color_edges:
-                edge_default = None
+                edge_default = edge_color
 
             if layer_idx > bottom_layer:
                 if hierarchy is not None:
@@ -1395,6 +1458,7 @@ def make_graph(
                         path_edge_set=path_edge_set if path_edge_set else None,
                         path_color=path_stroke_hex,
                         visible_factor_names=visible_factor_names,
+                        min_edge_width=min_edge_width,
                     )
                 else:
                     _add_edges_from_weights(
@@ -1408,6 +1472,8 @@ def make_graph(
                         show_all,
                         path_edge_set=path_edge_set if path_edge_set else None,
                         path_color=path_stroke_hex,
+                        dropped=dropped_factor_names,
+                        edge_opacity=edge_opacity,
                     )
 
     model.graph = g
@@ -1446,6 +1512,7 @@ def make_technical_hierarchy_graph(
     shell: Optional[bool] = False,
     r: Optional[float] = 2.0,
     r_decay: Optional[float] = 0.8,
+    fontname: str = "DejaVu Sans",
     **fontsize_kwargs: Any,
 ) -> Graph:
     """Make Graphviz-formatted scDEF graph for technical hierarchy.
@@ -1467,7 +1534,8 @@ def make_technical_hierarchy_graph(
         wedged: key from model.adata.obs to use to wedge the nodes with
         assignments: whether to use the assignments of cells to factors to wedge the nodes, rather than the scores
         color_edges: whether to color the graph edges according to the upper factors
-        show_confidences: whether to show precomputed signature Jaccard confidence
+        show_confidences: whether to show each signature's posterior stability (its weighted Jaccard confidence,
+            printed as "stability 0.87") under its genes; precomputed
             (from ``scd.tl.set_confident_signatures``) for each factor
         n_cells_label: whether to show the number of cells that attach to the factor
         n_cells: whether to scale the node sizes by the number of cells that attach to the factor
@@ -1523,6 +1591,8 @@ def make_technical_hierarchy_graph(
     # Initialize graph
     g = Graph()
     g.engine = "neato" if shell else "dot"
+    for kind in ("graph", "node", "edge"):
+        g.attr(kind, fontname=fontname)
     ordering = "out"
     angle_dict = {}
     technical_factors = set()

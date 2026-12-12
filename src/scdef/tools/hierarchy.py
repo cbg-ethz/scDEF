@@ -99,7 +99,9 @@ def compute_hierarchy_scores(
 
     Returns:
         dict containing ``per_factor`` (index = child factor name, ``child_factor``
-        column retained; includes ``avg_clarity`` and ``avg_n_eff_parents`` for L0),
+        column retained; ``best_parent`` names the parent and
+        ``best_parent_original_idx`` gives its original factor index; includes
+        ``avg_clarity`` and ``avg_n_eff_parents`` for L0),
         ``per_transition``, ``global_score``, and ``global_ambiguity``.
     """
 
@@ -206,6 +208,9 @@ def compute_hierarchy_scores(
                     "parent_layer": parent_name,
                     "K_parents": int(K),
                     "best_parent": parent_factor_names[int(best_parent_pos[j])],
+                    # the parent's original index: unlike its name, it survives the
+                    # renaming that filter_factors performs
+                    "best_parent_original_idx": int(parent_idx[best_parent_pos[j]]),
                     "best_parent_prob": float(best_parent_prob[j]),
                     "top_gap": float(top_gap[j]),
                     "clarity_score_01": float(clarity[j]),  # comparable across datasets
@@ -341,6 +346,79 @@ def _technical_factor_names(factor_obs: pd.DataFrame) -> set[str]:
     return set(factor_obs.index[technical].astype(str))
 
 
+def _factor_obs_by_model_name(
+    model: "scDEF", factor_obs: pd.DataFrame, use_filtered: bool
+) -> Tuple[pd.DataFrame, Dict[str, str]]:
+    """Re-key ``factor_obs`` by the factor names that the sensible-top walk uses.
+
+    ``factor_obs`` rows are keyed by stable labels (``L0_<original index>``), while
+    the walk speaks the names of `_transition_weight_matrix`: the current
+    ``model.factor_names`` when ``use_filtered`` (renumbered by every filter), or
+    ``<layer>_<original index>`` for every fitted factor otherwise.
+
+    Returns a copy whose index and ``best_parent`` are walk names, and the map from
+    walk name to ``factor_obs`` row label. Rows without a walk name (factors the
+    model no longer keeps, when ``use_filtered``) are left out, and a best parent
+    without one becomes NA. The parent is read from ``best_parent_original_idx``;
+    a frame without that column (older, or built by hand) is
+    taken to hold current names in ``best_parent``, and a frame without
+    ``child_layer`` / ``original_factor_idx`` to be keyed by current names.
+    """
+    from scdef.tools.factor import current_name_of_original, original_key_of_factor
+
+    layer_pos = {str(name): idx for idx, name in enumerate(model.layer_names)}
+
+    def walk_name(layer_idx: int, orig: int) -> Optional[str]:
+        if use_filtered:
+            return current_name_of_original(model, layer_idx, orig)
+        return f"{model.layer_names[layer_idx]}_{int(orig)}"
+
+    has_meta = {"child_layer", "original_factor_idx"}.issubset(factor_obs.columns)
+    has_parent_idx = {"parent_layer", "best_parent_original_idx"}.issubset(
+        factor_obs.columns
+    )
+    has_parent_name = "best_parent" in factor_obs.columns
+    positions: list[int] = []
+    names: list[str] = []
+    parents: list[Optional[str]] = []
+    for pos, label in enumerate(factor_obs.index):
+        row = factor_obs.iloc[pos]
+        if has_meta:
+            layer_idx = layer_pos.get(str(row["child_layer"]))
+            if layer_idx is None or pd.isna(row["original_factor_idx"]):
+                continue
+            key = (layer_idx, int(row["original_factor_idx"]))
+        else:
+            key = original_key_of_factor(model, str(label))
+            if key is None:
+                continue
+        name = walk_name(*key)
+        if name is None:
+            continue
+        parent = None
+        if has_parent_idx:
+            parent_layer_idx = layer_pos.get(str(row["parent_layer"]))
+            parent_orig = row["best_parent_original_idx"]
+            if parent_layer_idx is not None and pd.notna(parent_orig):
+                parent = walk_name(parent_layer_idx, int(parent_orig))
+        elif has_parent_name and pd.notna(row["best_parent"]):
+            parent_key = original_key_of_factor(model, str(row["best_parent"]))
+            if parent_key is not None:
+                parent = walk_name(*parent_key)
+        positions.append(pos)
+        names.append(str(name))
+        parents.append(parent)
+
+    view = factor_obs.iloc[positions].copy()
+    view.index = pd.Index(names, name=factor_obs.index.name)
+    if has_parent_idx or has_parent_name:
+        view["best_parent"] = pd.Series(parents, index=view.index, dtype="object")
+    row_of_name = {
+        name: str(factor_obs.index[pos]) for name, pos in zip(names, positions)
+    }
+    return view, row_of_name
+
+
 def _transition_weight_matrix(
     model: "scDEF",
     child_layer_idx: int,
@@ -386,7 +464,11 @@ def _child_n_eff_by_name(
     child_names: Sequence[str],
     technical_factors: set[str],
 ) -> Dict[str, float]:
-    """Map child factor name to ``n_eff_parents`` at ``child_layer``."""
+    """Map child factor name to ``n_eff_parents`` at ``child_layer``.
+
+    ``factor_obs`` must be keyed by the names in ``child_names`` (see
+    `_factor_obs_by_model_name`), not by its stable row labels.
+    """
     rows = factor_obs[factor_obs["child_layer"] == child_layer]
     out: Dict[str, float] = {}
     for name in child_names:
@@ -436,6 +518,9 @@ def _parent_clear_best_children_counts(
     of this parent's own children would merge cleanly into it?", ignoring how
     much W mass any individual ambiguous outlier child happens to put on this
     parent.
+
+    ``factor_obs`` must be keyed, and its ``best_parent`` filled, with the walk's
+    factor names (see `_factor_obs_by_model_name`); a missing best parent is skipped.
     """
     out: Dict[str, int] = {}
     rows = factor_obs[factor_obs["child_layer"] == child_layer]
@@ -453,6 +538,8 @@ def _parent_clear_best_children_counts(
             best_prob = float(row.get("best_parent_prob", np.nan))
             if (not np.isfinite(best_prob)) or best_prob < min_prob:
                 continue
+        if pd.isna(row["best_parent"]):
+            continue
         parent = str(row["best_parent"])
         out[parent] = out.get(parent, 0) + 1
     return out
@@ -478,6 +565,9 @@ def _transition_parent_ambiguity_table(
       ``best_parent`` is this parent and that pass ``n_eff_parents_max`` (and
       ``min_best_parent_prob`` when given). Robust to one dominant ambiguous
       child sitting on top of many clear ones.
+
+    ``factor_obs`` and ``technical_factors`` must use the names of
+    `_transition_weight_matrix` (see `_factor_obs_by_model_name`).
     """
     child_layer = model.layer_names[child_layer_idx]
     parent_layer = model.layer_names[child_layer_idx + 1]
@@ -603,7 +693,10 @@ def find_sensible_top_layer(
             + ", ".join(sorted(missing))
             + ". Re-run scd.tl.factor_diagnostics(model)."
         )
-    technical_factors = _technical_factor_names(factor_obs)
+    # factor_obs rows are keyed by original factor index; the transitions speak
+    # the names of _transition_weight_matrix, so translate before comparing
+    by_name, _ = _factor_obs_by_model_name(model, factor_obs, use_filtered)
+    technical_factors = _technical_factor_names(by_name)
 
     parent_rows = []
     transition_rows = []
@@ -616,7 +709,7 @@ def find_sensible_top_layer(
         parent_table = _transition_parent_ambiguity_table(
             model,
             child_layer,
-            factor_obs,
+            by_name,
             technical_factors,
             use_filtered=use_filtered,
             n_eff_parents_max=n_eff_parents_max,
@@ -670,10 +763,17 @@ def find_sensible_top_layer(
         else:
             break
 
+    from scdef.tools.factor import _factor_obs_rows_to_current_names
+
+    technical_current = set(
+        _factor_obs_rows_to_current_names(
+            model, sorted(_technical_factor_names(factor_obs)), factor_obs=factor_obs
+        )
+    )
     recommended_factors = [
         name
         for name in model.factor_names[recommended_layer_idx]
-        if str(name) not in technical_factors
+        if str(name) not in technical_current
     ]
     transitions = pd.DataFrame(transition_rows)
     parent_diagnostics = pd.DataFrame(parent_rows)
@@ -724,6 +824,10 @@ def _annotate_sensible_top_factors(
     * ``top_parent_weighted_gate_pass`` / ``top_parent_count_gate_pass``:
       individual parent gate pass/fail flags.
     * ``top_parent_gate_pass``: OR of the two parent gates.
+
+    The walk speaks the names of `_transition_weight_matrix`; ``factor_obs`` rows
+    are matched to them through `_factor_obs_by_model_name`, and the
+    annotations are written back to the rows of the factors they describe.
     """
     n_layers = int(model.n_layers)
     visible_n_layers = n_layers
@@ -744,7 +848,10 @@ def _annotate_sensible_top_factors(
             + ", ".join(sorted(missing))
             + ". Re-run scd.tl.factor_diagnostics(model)."
         )
-    technical_factors = _technical_factor_names(factor_obs)
+    # factor_obs rows are keyed by original factor index while the walk below uses
+    # the current (or, without use_filtered, original-index) names: re-key a copy
+    by_name, row_of_name = _factor_obs_by_model_name(model, factor_obs, use_filtered)
+    technical_factors = _technical_factor_names(by_name)
 
     name_to_layer = {}
     for layer_idx in range(visible_n_layers):
@@ -779,7 +886,7 @@ def _annotate_sensible_top_factors(
             table = _transition_parent_ambiguity_table(
                 model,
                 child_layer_idx,
-                factor_obs,
+                by_name,
                 technical_factors,
                 use_filtered=use_filtered,
                 n_eff_parents_max=n_eff_parents_max,
@@ -799,11 +906,13 @@ def _annotate_sensible_top_factors(
     top_factors: list[str] = []
     top_counts: Dict[str, int] = {}
     gate_diag_by_factor: Dict[str, Dict[str, Any]] = {}
-    for start in [
-        name
-        for name in list(model.factor_names[0])
-        if str(name) not in technical_factors
-    ]:
+    # the walk starts from the layer-0 factors the model keeps, in the walk's names
+    l0_starts = (
+        list(model.factor_names[0])
+        if use_filtered
+        else [f"{model.layer_names[0]}_{int(i)}" for i in model.factor_lists[0]]
+    )
+    for start in [name for name in l0_starts if str(name) not in technical_factors]:
         cur = str(start)
         while True:
             layer_idx = name_to_layer.get(cur)
@@ -811,13 +920,16 @@ def _annotate_sensible_top_factors(
                 break
             if layer_idx >= visible_n_layers - 1:
                 break
-            if cur not in factor_obs.index:
+            if cur not in by_name.index:
                 break
-            row = factor_obs.loc[cur]
+            row = by_name.loc[cur]
             local_gate_pass = bool(_is_clear(row))
             diag = gate_diag_by_factor.get(cur, {})
             diag["top_local_gate_pass"] = local_gate_pass
             if not local_gate_pass:
+                gate_diag_by_factor[cur] = diag
+                break
+            if pd.isna(row["best_parent"]):
                 gate_diag_by_factor[cur] = diag
                 break
             parent = str(row["best_parent"])
@@ -862,13 +974,15 @@ def _annotate_sensible_top_factors(
     )
     out["top_parent_gate_pass"] = pd.Series(pd.NA, index=out.index, dtype="boolean")
     for factor_name, diag in gate_diag_by_factor.items():
-        if factor_name not in out.index:
+        row_label = row_of_name.get(factor_name)
+        if row_label is None or row_label not in out.index:
             continue
         for key, value in diag.items():
-            out.at[factor_name, key] = value
+            out.at[row_label, key] = value
     for factor_name in top_counts:
-        if factor_name in out.index:
-            out.at[factor_name, "is_sensible_top_factor"] = True
+        row_label = row_of_name.get(factor_name)
+        if row_label is not None and row_label in out.index:
+            out.at[row_label, "is_sensible_top_factor"] = True
     return out
 
 
@@ -889,8 +1003,8 @@ def find_sensible_top_factors(
     ``is_sensible_top_factor``.
 
     The per-factor counterpart of [`find_sensible_top_layer`][scdef.tl.find_sensible_top_layer]:
-    that one picks a layer, this one names the factors within it that carry the
-    merge. The shared thresholds mean the same thing in both.
+    that one picks a layer, this one names the factors within it at which the
+    groups below merge. The shared thresholds mean the same thing in both.
 
     Args:
         model: fitted scDEF model. Diagnostics are computed on the fly if
@@ -904,12 +1018,14 @@ def find_sensible_top_factors(
         ignore_root: skip a width-1 root layer, which would otherwise always qualify.
         use_filtered: consider only the factors the model currently keeps.
         recompute: re-run ``factor_diagnostics`` before reading the annotation,
-            rather than reusing whatever is cached.
+            rather than reusing the cached one.
         store: write the refreshed annotation back to ``adata.uns['factor_obs']``.
             Set False to leave the stored diagnostics untouched.
 
     Returns:
-        Names of the factors flagged ``is_sensible_top_factor``.
+        Current model names (``model.factor_names``) of the factors flagged
+        ``is_sensible_top_factor``; flagged factors the model no longer keeps are
+        left out.
     """
     if bool(recompute) or "factor_obs" not in model.adata.uns:
         from scdef.tools.factor import factor_diagnostics
@@ -933,16 +1049,21 @@ def find_sensible_top_factors(
         ignore_root=ignore_root,
         use_filtered=use_filtered,
     )
-    # `store` was previously accepted and never read, so store=False silently wrote
-    # anyway. Honoured here, matching find_sensible_top_layer.
+    # write the annotation back only with `store`, as find_sensible_top_layer does
     if store:
         model.adata.uns["factor_obs"] = factor_obs
         if "factor_obs_full" in model.adata.uns:
             model.adata.uns["factor_obs_full"] = factor_obs.copy()
-    top_factors = factor_obs.index[
+    from scdef.tools.factor import _factor_obs_rows_to_current_names
+
+    # the flags are in factor_obs rows, keyed by original factor index: return the
+    # current names of those factors
+    flagged = factor_obs.index[
         factor_obs["is_sensible_top_factor"].fillna(False).astype(bool)
     ].astype(str)
-    return top_factors.tolist()
+    return _factor_obs_rows_to_current_names(
+        model, flagged.tolist(), factor_obs=factor_obs
+    )
 
 
 def make_biological_hierarchy(model: "scDEF") -> Dict[str, Sequence[str]]:
@@ -954,11 +1075,17 @@ def make_biological_hierarchy(model: "scDEF") -> Dict[str, Sequence[str]]:
     Returns:
         biological_hierarchy: dictionary containing the biological hierarchy
     """
+    from scdef.tools.factor import _factor_obs_rows_to_current_names
+
     factor_obs = model.adata.uns["factor_obs"]
     drop_mask = factor_obs["technical"]
     if "global" in factor_obs.columns:
         drop_mask = drop_mask | factor_obs["global"]
-    drop_factors = factor_obs.index[drop_mask].tolist()
+    # factor_obs rows are keyed by original factor index (``L0_<orig>``), while
+    # get_hierarchy works on the current, contiguously renamed factor names.
+    drop_factors = _factor_obs_rows_to_current_names(
+        model, factor_obs.index[drop_mask].tolist()
+    )
     biological_hierarchy = get_hierarchy(model, drop_factors=drop_factors)
     model.adata.uns["biological_hierarchy"] = biological_hierarchy
     return biological_hierarchy
@@ -973,11 +1100,17 @@ def make_technical_hierarchy(model: "scDEF") -> Dict[str, Sequence[str]]:
     Returns:
         technical_hierarchy: dictionary containing the technical hierarchy
     """
+    from scdef.tools.factor import _factor_obs_rows_to_current_names
+
     factor_obs = model.adata.uns["factor_obs"]
-    technical_mask = factor_obs["technical"] & (factor_obs["child_layer"] == "L0")
-    technical_factors = factor_obs[
-        technical_mask
-    ].index.tolist()  # only layer 0 factors
+    technical_mask = factor_obs["technical"] & (
+        factor_obs["child_layer"] == model.layer_names[0]
+    )
+    # only layer 0 factors, as current model names (factor_obs rows are keyed by
+    # original factor index)
+    technical_factors = _factor_obs_rows_to_current_names(
+        model, factor_obs[technical_mask].index.tolist()
+    )
     # technical hierarchy is a root with all technical factors as direct children.
     # connection weights are proportional to the usage of each factor
     technical_hierarchy = dict()
@@ -1002,7 +1135,11 @@ def make_global_hierarchy(model: "scDEF") -> Dict[str, Sequence[str]]:
     global_mask = factor_obs["global"] & (
         factor_obs["child_layer"] == model.layer_names[0]
     )
-    global_factors = factor_obs[global_mask].index.tolist()
+    from scdef.tools.factor import _factor_obs_rows_to_current_names
+
+    global_factors = _factor_obs_rows_to_current_names(
+        model, factor_obs[global_mask].index.tolist()
+    )
     global_hierarchy: Dict[str, Sequence[str]] = {"global_top": global_factors}
     model.adata.uns["global_hierarchy"] = global_hierarchy
     return global_hierarchy
@@ -1064,6 +1201,12 @@ def get_hierarchy(
         else:
             upper_factors = np.array(upper_factors, dtype=int)
             upper_factor_names = list(upper_factor_names)
+
+        # A layer whose factors are all dropped has no edges to draw; its upper factors keep no children.
+        if n_factors == 0 or len(upper_factors) == 0:
+            for upper_layer_factor_name in upper_factor_names:
+                hierarchy[upper_layer_factor_name] = []
+            continue
 
         # Check: left index is upper factor, right is lower factor
         # model.pmeans["<upper_layer_name>W"] shape: [n_upper, n_lower]

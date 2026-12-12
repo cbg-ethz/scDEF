@@ -1,10 +1,9 @@
 """Transition-path scoring follows the drawn tree.
 
-A transition path rises from one layer-0 factor to a shared ancestor and descends to
-another. Its affinity is the share of a cell's layer-0 weight below that ancestor
+A transition path goes up from one layer-0 factor to a shared ancestor and down to
+another. Its affinity is the fraction of the layer-0 weight of a cell below that ancestor
 (strongest-parent chains, as ``make_graph`` draws them), and its position uses only the
-two layer-0 endpoints. Before 2026-11-12 the affinity divided by every layer's mass, so a
-3-node path could not exceed 1/3, and the ancestor pulled every position to the middle.
+two layer-0 endpoints, such that the ancestor does not pull every position to the middle.
 
 Hand-built hierarchy: L0_0, L0_1 and L0_2 under L1_0; L0_3 under L1_1; both under L2_0.
 """
@@ -60,6 +59,22 @@ def test_shortest_path_comes_first():
     assert paths[0] == ["L0_0", "L1_0", "L0_2"]  # but the direct one comes first
 
 
+def test_paths_rise_then_fall():
+    """A transition path never passes through another layer-0 factor: with the default edge
+    threshold, L0_2 links to both L1_0 and L1_1, and the undirected route
+    L0_0-L1_0-L0_2-L1_1-L0_3 is not returned."""
+    m = _model()
+    paths = scd.tl.build_transition_paths(
+        m, sources=["L0_0"], targets=["L0_3"], max_path_len=7
+    )
+    assert ["L0_0", "L1_0", "L0_2", "L1_1", "L0_3"] not in paths
+    assert paths == [["L0_0", "L1_0", "L2_0", "L1_1", "L0_3"]]
+    for p in scd.tl.build_transition_paths(m, max_path_len=7, rel_parent_weight=0.0):
+        ls = [int(f.split("_")[0][1:]) for f in p]
+        top = int(np.argmax(ls))
+        assert all(np.diff(ls[: top + 1]) == 1) and all(np.diff(ls[top:]) == -1)
+
+
 def test_affinity_and_position_follow_the_tree():
     m = _model()
     scd.tl.build_transition_paths(m, sources=["L0_0"], targets=["L0_2"], max_path_len=3)
@@ -74,7 +89,8 @@ def test_affinity_and_position_follow_the_tree():
     assert np.all((aff >= 0) & (aff <= 1))
 
 
-def test_differentiation_scoring_is_unchanged():
+def test_differentiation_affinity_is_unchanged():
+    """The affinity of a differentiation path is the fraction of the total score of the cell on the path."""
     m = _model()
     nodes = ["L2_0", "L1_0", "L0_0"]
     m.adata.uns["dp"] = {
@@ -87,6 +103,30 @@ def test_differentiation_scoring_is_unchanged():
     ]
     s = np.vstack([mats[2][:, 0], mats[1][:, 0], mats[0][:, 0]]).T
     expected_aff = s.sum(1) / sum(x.sum(1) for x in mats)
-    expected_pos = (s / s.sum(1, keepdims=True)) @ np.linspace(0, 1, 3)
     np.testing.assert_allclose(m.adata.obsm["dp_affinities"][:, 0], expected_aff)
-    np.testing.assert_allclose(m.adata.obsm["dp_positions"][:, 0], expected_pos)
+
+
+def test_differentiation_position_leaves_out_the_single_root():
+    """On a differentiation path (top to leaf), the position is the mean normalized weight of the cell on the path's
+    nodes over the layers with more than one factor (a single root has the same weight for every cell): 1 for a cell entirely on the path, 0 for a cell on another branch, and in between for a cell that leaves
+    the path lower down."""
+    m = _model()
+    m.adata.uns["differentiation_paths"] = {
+        "paths": [
+            {"path_id": 0, "nodes": ["L2_0", "L1_0", "L0_0"], "type": "differentiation"}
+        ]
+    }
+    scd.tl.score_paths(m, paths_key="differentiation_paths")
+    pos = m.adata.obsm["differentiation_paths_positions"][:, 0]
+    l0 = m.adata.obsm["X_L0"] / m.adata.obsm["X_L0"].sum(1, keepdims=True)
+    l1 = m.adata.obsm["X_L1"] / m.adata.obsm["X_L1"].sum(1, keepdims=True)
+    np.testing.assert_allclose(
+        pos, (l0[:, 0] + l1[:, 0]) / 2
+    )  # L2 (one factor) left out
+    assert pos[0] == pytest.approx(
+        0.95
+    )  # on the path at both layers (L1_0 0.9, L0_0 1.0)
+    assert pos[4] == pytest.approx(0.05)  # other branch
+    assert (
+        pos[0] > pos[2] > pos[1]
+    )  # halfway at layer 0, then the target, which leaves the path there

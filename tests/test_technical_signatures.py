@@ -52,3 +52,26 @@ def test_get_rankings_upper_layer_uses_non_technical_l0():
         chain[0, 1:].dot(w0[1:]).argsort()[::-1][:10]
     ].tolist()
     assert rankings[0] == expected_top_genes
+
+
+def test_hierarchies_use_current_names_after_filter():
+    # factor_obs rows are keyed by original factor index; after a filter renames
+    # the factors, the stored hierarchies must name the factors by their current
+    # names, not the row labels.
+    model = _make_model(layer_sizes=(4, 2, 1))
+    model.factor_lists[0] = np.array([1, 2, 3], dtype=int)
+    model.set_factor_names()
+    model._sync_factor_obs_with_filter()
+    assert "L0_1" in model.adata.uns["factor_obs"].index  # original index 1 = L0_0
+
+    scd.tl.set_technical_factors(model, factors=["L0_0"])
+    tech = scd.tl.get_technical_factors(model)
+    assert [f for f in tech if f.startswith("L0_")] == ["L0_0"]
+    scd.tl.make_hierarchies(model)
+    assert model.adata.uns["technical_hierarchy"]["tech_top"] == ["L0_0"]
+    nodes = scd.utils.hierarchy_utils.get_nodes_from_hierarchy(
+        scd.tl.get_hierarchy(model, simplified=False, drop_factors=["L0_0"])
+    )
+    biological = model.adata.uns["biological_hierarchy"]
+    assert "L0_0" not in scd.utils.hierarchy_utils.get_nodes_from_hierarchy(biological)
+    assert "L0_1" in nodes

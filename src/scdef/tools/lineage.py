@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from typing import Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
 
-from scdef.tools.factor import _resolve_factor_obs_names
+from scdef.tools.factor import original_key_of_factor
 
 if TYPE_CHECKING:
     from scdef.models._scdef import scDEF
@@ -46,13 +46,50 @@ def _validate_layer_idx(model: "scDEF", layer_idx: int) -> None:
         )
 
 
+FactorKey = Tuple[int, int]  # (layer_idx, original_factor_idx)
+
+
+def _row_key(model: "scDEF", row: pd.Series) -> Optional[FactorKey]:
+    """``(layer_idx, original_factor_idx)`` of the factor a ``factor_obs`` row describes."""
+    layer_name = str(row["child_layer"])
+    if layer_name not in model.layer_names or pd.isna(row["original_factor_idx"]):
+        return None
+    return model.layer_names.index(layer_name), int(row["original_factor_idx"])
+
+
+def _best_parent_key(model: "scDEF", row: pd.Series) -> Optional[FactorKey]:
+    """``(layer_idx, original_factor_idx)`` of a ``factor_obs`` row's best parent.
+
+    Read from ``best_parent_original_idx``, which ``factor_diagnostics`` writes. A
+    frame without it (older, or built by hand) is taken to hold a current model name
+    in ``best_parent``.
+    """
+    parent_layer = str(row["parent_layer"])
+    if parent_layer not in model.layer_names:
+        return None
+    parent_layer_idx = model.layer_names.index(parent_layer)
+    if "best_parent_original_idx" in row.index:
+        orig = row["best_parent_original_idx"]
+        if pd.isna(orig):
+            return None
+        return parent_layer_idx, int(orig)
+    if pd.isna(row["best_parent"]):
+        return None
+    key = original_key_of_factor(model, str(row["best_parent"]))
+    if key is None or key[0] != parent_layer_idx:
+        return None
+    return key
+
+
 def _build_factor_obs_lookup(
-    factor_obs: pd.DataFrame,
-) -> Dict[Tuple[str, str], int]:
-    lookup: Dict[Tuple[str, str], int] = {}
+    model: "scDEF", factor_obs: pd.DataFrame
+) -> Dict[FactorKey, int]:
+    """Map ``(layer_idx, original_factor_idx)`` to the row position in ``factor_obs``."""
+    lookup: Dict[FactorKey, int] = {}
     for idx in range(len(factor_obs)):
-        key = (str(factor_obs.iloc[idx]["child_layer"]), str(factor_obs.index[idx]))
-        lookup[key] = idx
+        key = _row_key(model, factor_obs.iloc[idx])
+        if key is not None:
+            lookup[key] = idx
     return lookup
 
 
@@ -68,77 +105,59 @@ def _current_name_for_row(model: "scDEF", row: pd.Series) -> Optional[str]:
     return None
 
 
-def _resolve_factor_label(model: "scDEF", factor_label: str) -> Tuple[str, int]:
-    """Resolve a factor name to ``(factor_obs_index_label, layer_idx)``.
+def _resolve_factor_label(model: "scDEF", factor_label: str) -> FactorKey:
+    """Resolve a factor label to ``(layer_idx, original_factor_idx)``.
 
-    The top layer has no ``factor_obs`` row; its name is used as a ``best_parent``
-    target for the layer below.
+    A current model name (``model.factor_names``, any layer including the top,
+    which has no ``factor_obs`` row) is tried first, then a ``factor_obs`` row
+    label. The order matters after a filter: the current name ``L2_3`` and the
+    row label ``L2_3`` (original factor 3) can be two different factors.
     """
     label = str(factor_label)
+    key = original_key_of_factor(model, label)
+    if key is not None:
+        return key
     factor_obs = model.adata.uns["factor_obs"]
-
     if label in factor_obs.index:
-        layer_name = str(factor_obs.loc[label, "child_layer"])
-        return label, int(model.layer_names.index(layer_name))
-
-    resolved, unknown = _resolve_factor_obs_names(model, [label])
-    if resolved:
-        row = factor_obs.loc[resolved[0]]
-        return resolved[0], int(model.layer_names.index(str(row["child_layer"])))
-
-    for layer_idx, names in enumerate(model.factor_names):
-        if label in names:
-            if layer_idx == model.n_layers - 1:
-                return label, layer_idx
-            slot = names.index(label)
-            orig = int(model.factor_lists[layer_idx][slot])
-            layer_name = model.layer_names[layer_idx]
-            mask = (factor_obs["child_layer"] == layer_name) & (
-                factor_obs["original_factor_idx"].astype(int) == orig
-            )
-            matches = factor_obs.index[mask].tolist()
-            if matches:
-                return matches[0], layer_idx
-
-    if unknown:
-        raise ValueError(
-            f"Unknown factor label `{factor_label}`. "
-            "Expected a name in model.factor_names or factor_obs.index."
-        )
-    raise ValueError(f"Unknown factor label `{factor_label}`.")
+        key = _row_key(model, factor_obs.loc[label])
+        if key is not None:
+            return key
+    raise ValueError(
+        f"Unknown factor label `{factor_label}`. "
+        "Expected a name in model.factor_names or factor_obs.index."
+    )
 
 
 def _path_to_ancestor(
+    model: "scDEF",
     factor_obs: pd.DataFrame,
-    start_name: str,
-    start_layer_idx: int,
-    ancestor_obs_name: str,
-    ancestor_layer_idx: int,
-    layer_names: Sequence[str],
+    lookup: Dict[FactorKey, int],
+    start_key: FactorKey,
+    ancestor_key: FactorKey,
 ) -> Optional[List[int]]:
-    """Row indices on the path from ``start_layer_idx`` up to ``ancestor_layer_idx``.
+    """Row positions on the ``best_parent`` path from ``start_key`` up to ``ancestor_key``.
 
-    Returns ``None`` if the upward walk does not reach ``ancestor_obs_name``.
+    Factors are compared by ``(layer_idx, original_factor_idx)``, never by name, so
+    the walk is unaffected by the renaming that ``filter_factors`` performs.
+    Returns ``None`` if the upward walk does not reach the ancestor.
     """
+    start_layer_idx, ancestor_layer_idx = int(start_key[0]), int(ancestor_key[0])
     if start_layer_idx >= ancestor_layer_idx:
         return None
 
-    lookup = _build_factor_obs_lookup(factor_obs)
     path: List[int] = []
-    cur_name = str(start_name)
-
+    cur = start_key
     for layer_idx in range(start_layer_idx, ancestor_layer_idx):
-        key = (layer_names[layer_idx], cur_name)
-        if key not in lookup:
+        if cur not in lookup:
             return None
-        ridx = lookup[key]
+        ridx = lookup[cur]
         path.append(ridx)
-        row = factor_obs.iloc[ridx]
-        if layer_idx == ancestor_layer_idx - 1:
-            if str(row["best_parent"]) == ancestor_obs_name:
-                return path
+        parent = _best_parent_key(model, factor_obs.iloc[ridx])
+        if parent is None:
             return None
-        cur_name = str(row["best_parent"])
+        if layer_idx == ancestor_layer_idx - 1:
+            return path if parent == ancestor_key else None
+        cur = parent
 
     return None
 
@@ -190,8 +209,8 @@ def get_lineage_factors(
 
     Args:
         model: fitted scDEF / iscDEF / sscDEF model with ``factor_obs`` stored.
-        top_factor_label: ancestor factor name (any layer; current
-            ``model.factor_names`` or ``factor_obs`` index).
+        top_factor_label: ancestor factor name (any layer): a current
+            ``model.factor_names`` entry, or else a ``factor_obs`` row label.
         layer_idx: child layer to query (default 0 = L0).
         n_eff_parents_max: maximum effective parents on each step toward the ancestor.
         prob_min: minimum ``best_parent_prob`` on each step toward the ancestor.
@@ -204,28 +223,24 @@ def get_lineage_factors(
     layer_idx = int(layer_idx)
     factor_obs = _require_factor_obs(model)
 
-    ancestor_obs_name, ancestor_layer_idx = _resolve_factor_label(
-        model, top_factor_label
-    )
+    ancestor_key = _resolve_factor_label(model, top_factor_label)
+    ancestor_layer_idx = int(ancestor_key[0])
     if layer_idx >= ancestor_layer_idx:
         raise ValueError(
             f"layer_idx ({layer_idx}) must be below the ancestor layer "
             f"({ancestor_layer_idx}) for `{top_factor_label}`."
         )
 
-    child_layer = model.layer_names[layer_idx]
-    candidates = factor_obs.index[factor_obs["child_layer"] == child_layer]
+    # factor_obs rows are keyed by original factor index and the model's names are
+    # renumbered by every filter, so the walk compares (layer, original index) keys
+    lookup = _build_factor_obs_lookup(model, factor_obs)
+    candidates = [
+        (key, ridx) for key, ridx in lookup.items() if int(key[0]) == layer_idx
+    ]
 
     out: List[str] = []
-    for name in candidates:
-        path = _path_to_ancestor(
-            factor_obs,
-            str(name),
-            layer_idx,
-            ancestor_obs_name,
-            ancestor_layer_idx,
-            model.layer_names,
-        )
+    for start_key, ridx in sorted(candidates, key=lambda item: item[1]):
+        path = _path_to_ancestor(model, factor_obs, lookup, start_key, ancestor_key)
         if path is None:
             continue
         if not _path_passes_thresholds(
@@ -236,7 +251,7 @@ def get_lineage_factors(
             exclude_technical=exclude_technical,
         ):
             continue
-        current = _current_name_for_row(model, factor_obs.loc[name])
+        current = _current_name_for_row(model, factor_obs.iloc[ridx])
         if current is not None:
             out.append(current)
     return out

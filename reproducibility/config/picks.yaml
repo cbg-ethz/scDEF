@@ -1,0 +1,69 @@
+# Choices tied to the paper's fitted models, keyed by data set and kind of fit (rules/figures_real.smk,
+# rules/analyses_real.smk). They were made by reading the paper's models (reuse mode). GPU fits are not
+# bit-reproducible, so a refitted model has other factor names: every script checks its picks against the model it
+# loads and fails, naming the pick, when a factor (or gene, or label) is not there.
+# A file given as figures.picks_file in the configuration replaces this one.
+
+pbmcs3k:
+  nobatch:
+    # Figure 3B-C: the path through the shared monocyte ancestor (fig3_pbmcs3k.PATH; case A of the transition paths):
+    # the shortest path between the layer-0 factors with the most CD14+ and FCGR3A+ monocytes (S100A9, S100A8, LYZ
+    # to MS4A7, LST1, AIF1).
+    path: [L0_11, L1_2, L2_1, L1_1, L0_5]
+    path_source: CD14+ Mono        # labels of the cells at the two ends of the path (panel C)
+    path_target: FCGR3A+ Mono
+  checked:
+    # The model of the case study: nobatch without the 14 layer-0 factors that fail the posterior
+    # predictive check (rule predictive_check). The same path and genes; the layer-0 factors renamed (L0_11 -> L0_3,
+    # L0_5 -> L0_1), the upper layers unchanged.
+    path: [L0_3, L1_2, L2_1, L1_1, L0_1]
+    path_source: CD14+ Mono
+    path_target: FCGR3A+ Mono
+
+hgsoc:
+  batch:
+    # Layer-2 factors read as likely technical (hgsoc.TECHNICAL): most of the layer-0 descendants
+    # led by mitochondrial or nuclear transcripts, read from the descendants because the top genes of an upper-layer
+    # factor are the most abundant genes of all its children: L2_3 (L0_13 mitochondrial transcripts, L0_3 MALAT1,
+    # L0_34 NEAT1; mitochondrial fraction 0.42). L2_4 (keratins, the proliferation branch L1_4, IGFBP2) and L2_1
+    # (secretory genes) have no technical descendant. Left out of the layer-2 treatment shift
+    # (hgsoc_treatment) and gray in Figure 6 B.
+    technical: [L2_3]
+    # Names of the layer-2 factors (hgsoc.NAMES) and what each rests on (NAME_SOURCE); Table S1. L2_7
+    # (TM4SF1, MYC; terms shared with L2_0 and L2_11), L2_9 (TPPP3, AGR3, CAPS; no term), L2_4 and L2_1 (no
+    # descriptive term) keep their identifiers.
+    names:
+      L2_11: Stress-associated (AP-1)
+      L2_0: Inflammatory chemokines
+      L2_2: "IFN-γ response (MHC class II)"
+      L2_8: "Interferon-α response"
+      L2_6: Hypoxia and ER stress
+      L2_10: Epithelial-mesenchymal transition
+      L2_5: Intermediate filaments
+      L2_3: Likely technical
+    name_source:
+      L2_11: Zhang et al. 2022, C7
+      L2_0: GO_Biological_Process_2023
+      L2_2: MSigDB_Hallmark_2020 and GO_Biological_Process_2023
+      L2_8: MSigDB_Hallmark_2020
+      L2_6: MSigDB_Hallmark_2020 and GO_Biological_Process_2023
+      L2_10: MSigDB_Hallmark_2020
+      L2_5: GO_Biological_Process_2023
+    gene_trees: [JUN, CD74, UBE2C, ISG15]      # Figure 7D; UBE2C marks the proliferation
+    # factor enriched before NACT in the negative binomial fit (L0_21), where HIST1H4C leads L0_14, not enriched
+
+visium:
+  nobatch:
+    network_top_layer: 3     # Figure 8B shows layers 0-3 (visium.NETWORK_TOP_LAYER)
+    network_stretch: 1.15    # horizontal stretch of the shell layout (NETWORK_STRETCH)
+
+# Transition paths (transitions.CASES): for each case the model and
+# the labels of the cells at its two ends; "extra: auc" also asks for an AUC of position between the two labels.
+# Label "<type> | <batch>" reads obs["label_resp"], CD14 monocytes split by condition.
+transitions:
+  A_3k_monocytes: {dataset: pbmcs3k, kind: checked, source: CD14+ Mono, target: FCGR3A+ Mono, extra: null}
+  Arep_ifn_monocytes: {dataset: pbmcsifn, kind: batch, source: CD14 Mono, target: CD16 Mono, extra: null}
+  Arep_2b_monocytes: {dataset: pbmcs2b, kind: batch, source: CD14+ monocyte, target: CD16+ monocyte, extra: null}
+  B_3k_cd4: {dataset: pbmcs3k, kind: checked, source: Naive CD4 T, target: Memory CD4 T, extra: null}
+  C_ifn_response: {dataset: pbmcsifn, kind: batch, source: "CD14 Mono | control", target: "CD14 Mono | IFN-β", extra: auc}
+  Cdec_ifn_response: {dataset: pbmcsifn, kind: decomposed, source: "CD14 Mono | control", target: "CD14 Mono | IFN-β", extra: auc}

@@ -114,7 +114,7 @@ def test_factor_diagnostics_batch_panel_auto():
 
 
 def test_factor_diagnostics_batch_panel_absent_without_batch_key():
-    """No batch diagnostics -> single panel, unchanged behaviour."""
+    """No batch diagnostics -> single panel, unchanged behavior."""
     import numpy as np
 
     model = _make_model()

@@ -1,0 +1,43 @@
+"""The workflow that reproduces the scDEF paper: data, fits, benchmarks, analyses and figures.
+
+    snakemake --profile profile/local                        # everything, from the raw data
+    snakemake --profile profile/local data                   # the prepared data sets only
+    snakemake --profile profile/local fits                   # every scDEF model of the real data
+
+Run from the reproducibility directory, which contains config/, profile/ and resources/.
+"""
+import os
+
+from snakemake.utils import min_version
+
+min_version("8.0")
+
+
+configfile: "config/config.yaml"
+configfile: "config/benchmarks.yaml"
+configfile: "config/figures.yaml"
+configfile: "config/analyses_sim.yaml"
+configfile: "config/scaling.yaml"
+
+
+include: "rules/common.smk"
+include: "rules/data.smk"
+include: "rules/fits.smk"
+include: "rules/benchmark_real.smk"
+include: "rules/benchmark_sim.smk"
+include: "rules/analyses_real.smk"
+include: "rules/figures_real.smk"
+include: "rules/analyses_sim.smk"
+include: "rules/scaling.smk"
+
+
+rule all:
+    input:
+        rules.data.input,
+        rules.fits.input,
+        rules.benchmarks_real.input,
+        rules.benchmarks_sim.input,
+        rules.analyses_real.input,
+        rules.figures_real.input,
+        rules.analyses_sim.input,
+        rules.scaling.input,

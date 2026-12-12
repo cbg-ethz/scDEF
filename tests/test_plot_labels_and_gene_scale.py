@@ -1,8 +1,8 @@
-"""Two plotting changes made for the 0.8.0 tutorials (2026-11-13).
+"""Two plotting options of 0.8.0.
 
 - ``make_graph(gene_score=..., gene_score_scale="layer")`` scales a gene across the factors of each
   layer, so the factors that use it most are brightest. The default, ``"factor"``, keeps the score
-  relative to the top gene of each factor, as in Figure 3D of the paper.
+  relative to the top gene of each factor.
 - ``obs_cell_factor_heatmap`` names each group beside its block of the group track.
 - ``obs_scores`` (through ``layers_obs``) titles its panels with the layer names when the titles
   "Layer i" overlap, and plots a subset of layers given by ``layers``.
@@ -21,7 +21,7 @@ from test_obs_cell_factor_heatmap import _make_plot_model
 
 
 class _GeneModel:
-    """Two layers; gene g1 is a small share of every factor but used almost only by f1."""
+    """Two layers; gene g1 is a small fraction of every factor but used almost only by f1."""
 
     def __init__(self):
         self.adata = AnnData(np.zeros((2, 3), dtype=np.float32))

@@ -1,4 +1,4 @@
-"""Marker scores (cNMF gene spectra scores) from usages: equal to an explicit OLS on the standardised counts per
+"""Marker scores (cNMF gene spectra scores) from usages: equal to an explicit OLS on the standardized counts per
 million, for dense and sparse counts, and the top-scoring genes of each factor are the genes up-regulated in the
 cells that use it."""
 import numpy as np

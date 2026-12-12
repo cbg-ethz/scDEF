@@ -1,0 +1,221 @@
+# Settings of the real-data and simulation benchmarks (rules/benchmark_real.smk, rules/benchmark_sim.smk).
+# Every constant of the benchmark scripts is here; _benchmark/{benchmark_real,methods,evaluation,simulation}.py
+# hard-code none. The values are those of the scripts that produced the paper
+# (reproducibility/workflow/scripts/_benchmark/ of scDEF 0.8.0, 2024).
+benchmarks:
+
+  # ------------------------------------------------------------------------------------------------ other methods
+  # The 2024 implementations (workflow/scripts/_benchmark/other_methods.py of scDEF 0.8.0) with these fixes:
+  # Harmony through harmonypy, scVI/Harmony/Scanorama embedded once and clustered
+  # at every resolution, schist defaults for nSBM.
+  methods:
+    leiden_sweep: [1.0, 0.6, 0.3, 0.1, 0.01]   # resolutions of the Leiden-based methods (2024 OTHERS_RES_SWEEPS)
+    factor_sweep: [30, 20, 10, 5, 1]            # numbers of factors of NMF, scHPF and f-scLVM
+    k_extra: 2                                  # NMF and scHPF try k - 2 ... k + 2 around each number of factors
+    nmf_min_own_genes: 5                        # NMF keeps the largest k whose factors all have > 5 own top genes
+    muvi_r2_share: 0.95                         # f-scLVM keeps the factors explaining 95% of the variance
+    nsbm_min_mean_cluster_share: 0.01           # nSBM's finest level used: mean cluster > 1% of cells, no singleton
+    # graph-tool takes the seed 0 as a request for an entropy seed, which is not reproducible, so the nSBM runs with
+    # seed 0 (replicate 0 of each simulation setting, where the seed is the replicate) use this seed instead. Seeds 1-4
+    # reproduce the paper's runs exactly.
+    nsbm_seed_for_zero: 100
+    signature_genes_saved: 200                  # genes of each saved signature (outputs.json)
+    target_sum: 10000                           # log-normalization: normalize_total(1e4), log1p
+    scaled_max_value: 10                        # f-scLVM's scaled input (real data): scale(max_value=10)
+    n_top_genes: {PCA: 2000, NMF: 4000, scHPF: 4000, fscLVM: 4000, nSBM: 2000, scVI: 2000, Harmony: 2000,
+                  Scanorama: 2000}
+    sweep: {PCA: leiden, NMF: factor, scHPF: factor, fscLVM: factor, scVI: leiden, Harmony: leiden,
+            Scanorama: leiden}
+    single_batch: [PCA, NMF, scHPF, fscLVM, nSBM]
+    multi_batch: [PCA, NMF, scHPF, fscLVM, scVI, Harmony, Scanorama, nSBM]
+    gpu: [scVI, fscLVM]                         # rules with resources gpu=1
+    budget_hours: 4                             # the paper's budget per method (a run that exceeds it is cut)
+
+  # Hierarchical-clustering baselines: Ward linkage on each method's finest latent space, cut at the layer
+  # sizes of the kept scDEF model; Leiden + Ward on the Leiden clusters of the PCA run.
+  ward:
+    embeddings_single: [PCA, NMF, scHPF, fscLVM]
+    embeddings_multi: [PCA, NMF, scHPF, fscLVM, scVI, Harmony, Scanorama]
+
+  # ------------------------------------------------------------------------------------------------ scoring
+  # The clustering protocol and the signature readouts of the benchmark's scoring.
+  scoring:
+    protocol_resolutions: [1.0, 0.6, 0.3, 0.1, 0.01]
+    kmeans: {n_init: 10, random_state: 0}
+    neighbors_random_state: 0
+    leiden: {flavor: igraph, n_iterations: 2, random_state: 0}
+    # every non-negative factor model, including both decompositions
+    proportion_methods: [scDEF, scDEF_un, scDEF_decomposed, scDEF_decomposed_t1, scDEF_1L, NMF, scHPF]
+    factor_signature_methods: [scDEF, scDEF_un, scDEF_decomposed, scDEF_decomposed_t1, NMF, scHPF, fscLVM]
+    top_genes: 20                               # signatures: precision of the first 20 genes, the 2024 accuracy
+    scdef_max_layers: 5                         # the 2024 per-layer ARI rows (Learned<i>vsTrue<j>)
+    verbatim: true                              # also score with the 2024 hierarchy helpers verbatim
+    batch_groups: {min_fraction: 0.7, min_cells: 20, min_f1: 0.5}
+
+  # ------------------------------------------------------------------------------------------------ real data
+  real:
+    seed: 42
+    # Thread counts the comparators ran with (the paper's runs pinned them to 24 cores without setting thread counts;
+    # nSBM's result depends on the number of threads).
+    threads: 24
+    single_metrics: [Cell Type ARI, Cell Type ASW, Hierarchy accuracy, Hierarchical signature consistency,
+                     Signature sparsity, Signature accuracy]
+    multi_metrics: [Cell Type ARI, Cell Type ASW, Batch ARI, Batch ASW, Hierarchy accuracy,
+                    Hierarchical signature consistency, Signature sparsity, Signature accuracy]
+    # Ward signatures: Wilcoxon of every cluster with at least two cells (real data); one-cell clusters get zeros.
+    ward_testable_only: true
+    score_threads: 4                            # thread counts of the scoring (values checked identical at 2 and 4)
+    ward_datasets: [pbmcs3k, planaria, pbmcs2b, pbmcsifn, pancreas, crc]   # the Ward baselines of the real data
+    # Benchmark input of each data set, built from results/data/<d>/prepared.h5ad. `fine`/`coarse`: the two
+    # annotation levels (the coarse labels prefixed "h", as the 2024 prepare_*.py); `scdef`: label -> kind of fit.
+    datasets:
+      pbmcs3k:
+        hierarchy_obs: [Cell types, Coarse cell types]
+        fine: {obs: Cell types}
+        coarse: {obs: Cell types, rules: [[endswith, " T", T], [endswith, Mono, Mono]]}
+        batch: null
+        markers: {config: pbmcs3k_benchmark, source: 2024 prepare_pbmcs3k.py}
+        scdef: {scDEF: nobatch}
+      planaria:
+        hierarchy_obs: [Cell types, Coarse cell types]
+        fine: {obs: clusters_neoblasts}
+        coarse:
+          obs: clusters
+          rules: [[startswith, neoblast, stem cells], [contains, neur, neurons], [contains, epider, epidermis],
+                  [contains, muscle, muscle], [contains, parenchy, parenchyma], [contains, secretory, secretory],
+                  [contains, pharynx, pharynx], [contains, gut, gut], [contains, phagocyt, gut],
+                  [contains, goblet, gut]]
+        batch: null
+        markers: {derived: true}
+        scdef: {scDEF: nobatch}
+      pbmcs2b:
+        hierarchy_obs: [Cell types, Coarse cell types]
+        fine: {obs: CellType}
+        coarse:
+          obs: CellType
+          case_insensitive: true
+          map: {CD4+ T cell: T cell, Cytotoxic T cell: T cell, CD14+ monocyte: Monocyte,
+                CD16+ monocyte: Monocyte, Dendritic cell: Monocyte, Plasmacytoid dendritic cell: Monocyte}
+        batch: Experiment
+        markers: {config: pbmcs2b_benchmark, source: 2024 prepare_pbmcs2b.py}
+        scdef: {scDEF_un: nobatch, scDEF: batch, scDEF_decomposed: decomposed}
+      pbmcsifn:
+        hierarchy_obs: [Cell states, Coarse cell types]
+        fine: {obs: seurat_annotations, suffix: {obs: stim, when_contains: CD14 Mono, sep: _}}
+        coarse:
+          obs: seurat_annotations
+          case_insensitive: true
+          map: {B: B, B activated: B, CD4 Memory T: T, CD4 Naive T: T, CD8 T: T, CD14 Mono: Monocyte,
+                CD16 Mono: Monocyte, DC: Monocyte, pDC: Monocyte, Eryth: Eryth, Mk: Mk, NK: NK, T activated: T}
+        batch: stim
+        markers: {config: pbmcsifn_benchmark, source: 2024 prepare_pbmcsifn.py}
+        scdef: {scDEF_un: nobatch, scDEF: batch, scDEF_decomposed: decomposed}
+      pancreas:                         # labels and batch already in the prepared data
+        hierarchy_obs: [Cell types, Coarse cell types]
+        prelabelled: true
+        batch: Batch
+        markers: {source: none declared for this data set}
+        scdef: {scDEF: batch}
+      crc:
+        hierarchy_obs: [Cell types, Coarse cell types]
+        prelabelled: true
+        batch: Batch
+        markers: {source: none declared for this data set}
+        scdef: {scDEF: batch}
+    # Planaria marker genes, derived from the annotation (Seurat FindAllMarkers
+    # defaults, top 10 by fold change, Bonferroni-adjusted p < 0.05).
+    planaria_markers: {logfc_min: 0.25, pct_min: 0.25, top: 10, padj_max: 0.05}
+    # scIB metrics (scib-metrics package defaults) on the saved embeddings of the integration data sets
+    scib:
+      datasets: [pbmcs2b, pbmcsifn, pancreas, crc]
+      tables: [pbmcs2b, pancreas, crc]          # Supplementary Figure S17
+      methods: [scDEF, PCA, NMF, scHPF, fscLVM, scVI, Harmony, Scanorama]
+      proportions: [scDEF, NMF, scHPF]
+      names: {fscLVM: f-scLVM}
+      n_jobs: 16
+    figure_sets: [[pbmcs3k, 3k PBMCs], [planaria, Planaria], [pbmcs2b, Two-donor PBMCs],
+                  [pbmcsifn, Interferon PBMCs], [pancreas, Human pancreas], [crc, Colorectal cancer]]
+    # the order and titles of figure_sets, as Supplementary Figure realdata_benchmarks
+    ward_sets: [[pbmcs3k, 3k PBMCs], [planaria, Planaria], [pbmcs2b, Two-donor PBMCs], [pbmcsifn, Interferon PBMCs],
+                [pancreas, Human pancreas], [crc, Colorectal cancer]]
+    # How much each other method depends on its seed, next to scDEF's seeds. Every method of the data set's benchmark at its benchmark
+    # settings, with the seeds of scDEF's seed figure; seed `real.seed` is the benchmark's own run (not rerun). scDEF
+    # is not refitted: its seeds are the kept fit's (Supplementary Figure seeds).
+    seed_robustness:
+      dataset: pbmcs3k
+      seeds: [42, 1, 2, 3, 4]
+      scdef_fit: nobatch
+      # The reruns use 16 threads and the benchmark's runs used 24. The methods below are also
+      # rerun at the benchmark's seed and compared with its run, to show whether the thread count matters.
+      threads: 16
+      check_benchmark_seed: [PCA, NMF, scHPF, nSBM]
+      # The real-data benchmark matches no level of the other methods to scDEF's layers. Here,
+      # the level of a method matched to a scDEF layer is the one whose number of clusters is closest to
+      # the layer's (median over seeds; ties: the finer level), by position in the sweep (resolution or number of
+      # factors, the same for every seed); nSBM, whose levels are its own per run, per seed, as the benchmark picks
+      # nSBM's cell-type clusters. The figure shows the finest level and the level matched to scDEF's layer 2.
+      figure_layer: 2
+
+  # ------------------------------------------------------------------------------------------------ simulations
+  sim:
+    # pbmc3k reference counts for splatEstimate: scanpy's copy of the 10x 3k PBMCs (sc.datasets.pbmc3k()),
+    # filtered as SeuratData's pbmc3k (genes in >= 3 cells, cells with >= 200 genes: 13,714 x 2,700).
+    reference:
+      file: raw/simulation/pbmc3k_raw.h5ad
+      url: https://falexwolf.de/data/pbmc3k_raw.h5ad
+      md5: e15ea74a89b3bf86022dd0b2eb3d0021
+      min_cells: 3
+      min_genes: 200
+      shape: [2700, 13714]
+    estimate_blas_threads: 24                   # OpenBLAS threads of splatEstimate (the cores of the paper's run)
+    # The grid (2024 config/benchmark_{single,multi}batch.yaml): ids <scenario>_fs<de_fscale>_r<rep>.
+    de_prob: 0.2
+    de_fscales: [2.0, 0.5]
+    similarity: {"2.0": Low, "0.5": High, "1.0": Intermediate}   # 1.0: only the dense grid (analyses_sim)
+    reps: [0, 1, 2, 3, 4]
+    coverage: 0
+    scenarios:
+      single: {n_batches: 1, n_cells: 4000, frac_shared: 0.0, batch_facscale: 0.0, label: Single batch}
+      similar: {n_batches: 4, n_cells: 1000, frac_shared: 1.0, batch_facscale: 0.4, label: Four similar batches}
+      distinct: {n_batches: 4, n_cells: 1000, frac_shared: 0.5, batch_facscale: 0.4, label: Four distinct batches}
+    hierarchy_obs: [GroupC, GroupB, GroupA]     # finest first
+    level_prefix: {GroupC: "", GroupB: h, GroupA: hh}
+    level_block: {GroupA: [1, 1000], GroupB: [1001, 1500], GroupC: [1501, 1750]}   # gene numbers of each level
+    filter: {min_genes: 200, min_cells: 3}      # 2024 prepare_input.py
+    max_boundary_cells: 5                       # cells outside their group's majority parent before stopping
+    # scDEF on the simulations: recommended workflow (learn()) from config seeds, lowest final loss.
+    scdef_pca: {target_sum: 10000, max_value: 10, svd_solver: arpack}
+    one_layer_sizes: [100]                      # scDEF_1L: one layer of 100 factors, no root: the same model as the ablation without the hierarchy
+    decompositions: {scDEF_decomposed: 2, scDEF_decomposed_t1: 1}   # label -> top layer
+    threads: 6                                  # thread counts of the comparator lanes (the paper's runs)
+    score_threads: 6                            # thread counts of the scoring (the paper's scoring cores; the exact kNN
+                                                # of the protocol breaks ties on Scanorama's duplicated rows by them)
+    ward_testable_only: false
+    single_metrics: [Cell Type ARI, Cell Type ASW, Hierarchy accuracy, Hierarchical signature consistency,
+                     Signature sparsity, Signature accuracy]
+    multi_metrics: [Cell Type ARI, Cell Type ASW, Batch ARI, Batch ASW, Hierarchy accuracy,
+                    Hierarchical signature consistency, Signature sparsity, Signature accuracy]
+
+  # ------------------------------------------------------------------------------------------------ figures
+  figures:
+    # Figure 2 B and C read the simulated programs from rules/analyses_sim.smk (analysis_programmes_score).
+    # The simulation figures' baselines (_benchmark/style.py METHOD_COLORS contains the colors of the methods)
+    extra_colors: {Leiden_Ward: "0.15", scDEF_1L_Ward: "#bcbd22"}
+    extra_labels: {Leiden_Ward: Leiden + Ward, scDEF_1L_Ward: 1-layer scDEF + Ward}
+    # Figure 2 D reads the batch-specific groups of scDEF from the decomposition at top layer 2, as every real-data
+    # decomposition
+    specific_view: scDEF_decomposed
+    dpi: {default: 200, supp_realdata_ward: 250}
+
+  # ------------------------------------------------------------------------------------------------ reuse
+  # Import the results of an earlier run in place of computing them (config/local_benchmarks.yaml on the machine that
+  # made the paper). Files are copied; scDEF models of the simulations are linked (a relative symbolic link that
+  # Snakemake does not know, next to a declared token), so nothing is ever written into the source.
+  reuse:
+    real_root: null            # a directory with <d>/methods/<M>/ (realdata_benchmark output)
+    real_methods: false        # import the other methods
+    real_ward: false           # import the Ward baselines
+    sim_root: null             # a directory with <id>/{methods,scdef}/ (the simulation benchmark's output)
+    sim_methods: false
+    sim_ward: false
+    sim_fits: false            # import the scDEF fits and decompositions of the simulations
